@@ -12,7 +12,7 @@ export default function Modal({ open, title, onClose, children, footer }) {
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
-            <div className="absolute inset-0 bg-slate-900/40" onClick={onClose} />
+            <div className="absolute inset-0 bg-brand-900/45 backdrop-blur-sm" onClick={onClose} />
             <div className="card relative w-full max-w-lg">
                 <div className="border-b border-slate-200 px-5 py-4">
                     <h3 className="text-base font-semibold text-slate-900">{title}</h3>

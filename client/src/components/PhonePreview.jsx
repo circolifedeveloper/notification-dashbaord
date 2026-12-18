@@ -48,7 +48,11 @@ export default function PhonePreview({ title, body, category, content = [] }) {
                                 <span key={index} className="flex-1 py-2 text-center">
                                     <span className="block text-xs font-medium text-brand-600">{item.label || "Open"}</span>
                                     {item.screen && <span className="block text-[10px] text-slate-400">→ {screenLabel(item.screen)}</span>}
-                                    {item.url && <span className="block truncate px-1 text-[10px] text-slate-400">↗ {item.url}</span>}
+                                    {item.iosUrl && item.url ? (
+                                        <span className="block truncate px-1 text-[10px] text-slate-400">Play / App Store</span>
+                                    ) : (
+                                        item.url && <span className="block truncate px-1 text-[10px] text-slate-400">↗ {item.url}</span>
+                                    )}
                                 </span>
                             ))}
                         </div>

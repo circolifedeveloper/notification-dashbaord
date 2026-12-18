@@ -5,6 +5,7 @@ import { broadcastApi } from "../api/endpoints.js";
 import { errorMessage } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
+import RoleBadge from "../components/RoleBadge.jsx";
 import PhonePreview from "../components/PhonePreview.jsx";
 import NotificationImage from "../components/NotificationImage.jsx";
 import Spinner from "../components/Spinner.jsx";
@@ -102,13 +103,22 @@ export default function BroadcastDetailPage() {
                         All broadcasts
                     </Link>
                     <div className="flex flex-wrap items-center gap-3">
-                        <h1 className="text-xl font-semibold break-words text-slate-900">{broadcast.title}</h1>
+                        <h1 className="page-title break-words">{broadcast.title}</h1>
                         <StatusBadge status={broadcast.status} />
                     </div>
-                    <p className="text-sm text-slate-500">
-                        Created by {broadcast.createdBy?.name} ({broadcast.createdBy?.role === "superAdmin" ? "Super Admin" : "Admin"}) on{" "}
-                        {formatDateTime(broadcast.createdAt)}
+                    <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-500">
+                        Created by {broadcast.createdBy?.name}
+                        <RoleBadge role={broadcast.createdBy?.role} />
+                        <span>on {formatDateTime(broadcast.createdAt)}</span>
                     </p>
+                    {broadcast.source?.type === "rule" && broadcast.source?.ruleId && (
+                        <p className="mt-1 text-sm text-slate-500">
+                            From rule{" "}
+                            <Link className="font-medium text-brand-600 hover:underline" to={`/rules/${broadcast.source.ruleId}`}>
+                                {broadcast.source.ruleName || "Automation rule"}
+                            </Link>
+                        </p>
+                    )}
                 </div>
                 <div className="flex w-full flex-wrap gap-2 sm:w-auto">
                     {canEdit && (
@@ -177,10 +187,24 @@ export default function BroadcastDetailPage() {
                                         <span key={index} className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700 ring-1 ring-slate-200">
                                             <span className="font-semibold">{button.label}</span>
                                             {button.screen && <span className="text-slate-500"> → {screenLabel(button.screen)}</span>}
-                                            {button.url && (
-                                                <a className="ml-1 break-all text-brand-600 hover:underline" href={button.url} target="_blank" rel="noreferrer noopener">
-                                                    {button.url}
-                                                </a>
+                                            {button.iosUrl && button.url ? (
+                                                <span className="ml-1 block text-slate-500">
+                                                    Play:{" "}
+                                                    <a className="break-all text-brand-600 hover:underline" href={button.url} target="_blank" rel="noreferrer noopener">
+                                                        {button.url}
+                                                    </a>
+                                                    <br />
+                                                    App Store:{" "}
+                                                    <a className="break-all text-brand-600 hover:underline" href={button.iosUrl} target="_blank" rel="noreferrer noopener">
+                                                        {button.iosUrl}
+                                                    </a>
+                                                </span>
+                                            ) : (
+                                                button.url && (
+                                                    <a className="ml-1 break-all text-brand-600 hover:underline" href={button.url} target="_blank" rel="noreferrer noopener">
+                                                        {button.url}
+                                                    </a>
+                                                )
                                             )}
                                         </span>
                                     ))}

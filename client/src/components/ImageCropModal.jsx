@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Cropper from "react-easy-crop";
 import { NOTIFICATION_IMAGE, getCroppedImageFile } from "../utils/cropImage.js";
 
@@ -13,6 +14,19 @@ export default function ImageCropModal({ src, fileName, onCancel, onConfirm }) {
         setArea(croppedPixels);
     }, []);
 
+    useEffect(() => {
+        const onKey = (event) => {
+            if (event.key === "Escape" && !busy) onCancel?.();
+        };
+        window.addEventListener("keydown", onKey);
+        const previous = document.body.style.overflow;
+        document.body.style.overflow = "hidden";
+        return () => {
+            window.removeEventListener("keydown", onKey);
+            document.body.style.overflow = previous;
+        };
+    }, [busy, onCancel]);
+
     const confirm = async () => {
         if (!area) return;
         setBusy(true);
@@ -25,19 +39,19 @@ export default function ImageCropModal({ src, fileName, onCancel, onConfirm }) {
         }
     };
 
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6" role="dialog" aria-modal="true">
-            <div className="absolute inset-0 bg-slate-900/50" onClick={busy ? undefined : onCancel} />
-            <div className="card relative flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden">
+    return createPortal(
+        <div className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-6" role="dialog" aria-modal="true">
+            <div className="absolute inset-0 bg-brand-900/60 backdrop-blur-sm" onClick={busy ? undefined : onCancel} />
+            <div className="relative z-10 flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
                 <div className="border-b border-slate-200 px-5 py-4">
                     <h3 className="text-base font-semibold text-slate-900">Fit to phone notification</h3>
                     <p className="text-xs text-slate-500">
-                        Drag and zoom so the photo fills this box. This is the same size as the image on the mobile preview
-                        ({NOTIFICATION_IMAGE.width}×{NOTIFICATION_IMAGE.height}).
+                        Drag and zoom so the photo fills this box. This is the same size as the image on the mobile preview (
+                        {NOTIFICATION_IMAGE.width}×{NOTIFICATION_IMAGE.height}).
                     </p>
                 </div>
                 <div className="bg-slate-800 px-8 py-6 sm:px-14">
-                    <div className="relative overflow-hidden rounded-lg bg-black" style={{ aspectRatio: `${NOTIFICATION_IMAGE.aspect}` }}>
+                    <div className="relative isolate z-0 overflow-hidden rounded-lg bg-black" style={{ aspectRatio: `${NOTIFICATION_IMAGE.aspect}` }}>
                         <Cropper
                             image={src}
                             crop={crop}
@@ -56,7 +70,7 @@ export default function ImageCropModal({ src, fileName, onCancel, onConfirm }) {
                         />
                     </div>
                 </div>
-                <div className="space-y-4 px-5 py-4">
+                <div className="relative z-10 space-y-4 bg-white px-5 py-4">
                     <label className="block text-xs font-medium text-slate-600">
                         Zoom
                         <input
@@ -80,6 +94,7 @@ export default function ImageCropModal({ src, fileName, onCancel, onConfirm }) {
                     </div>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 }

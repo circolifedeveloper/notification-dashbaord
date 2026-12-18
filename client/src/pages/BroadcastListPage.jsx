@@ -9,7 +9,6 @@ import useDebounce from "../hooks/useDebounce.js";
 import BroadcastTable from "../components/BroadcastTable.jsx";
 import Pagination from "../components/Pagination.jsx";
 import EmptyState from "../components/EmptyState.jsx";
-import Spinner from "../components/Spinner.jsx";
 import Icon from "../components/Icon.jsx";
 import { ApproveDialog, RejectDialog } from "../components/ReviewDialogs.jsx";
 import { AUDIENCE_LABELS, STATUS_META } from "../utils/format.js";
@@ -65,8 +64,8 @@ export default function BroadcastListPage() {
         <div className="min-w-0 space-y-6">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
-                    <h1 className="text-xl font-semibold text-slate-900">All broadcasts</h1>
-                    <p className="text-sm text-slate-500">Every broadcast created by Admins and Super Admins, with its status.</p>
+                    <h1 className="page-title">All broadcasts</h1>
+                    <p className="page-sub">Every broadcast created by Admins and Super Admins, with its status.</p>
                 </div>
                 <Link to="/broadcasts/new" className="btn-primary w-full sm:w-auto">
                     <Icon name="plus" className="h-4 w-4" />
@@ -148,8 +147,10 @@ export default function BroadcastListPage() {
 
             <div className="card min-w-0 overflow-hidden">
                 {loading ? (
-                    <div className="flex h-48 items-center justify-center">
-                        <Spinner className="h-7 w-7" />
+                    <div className="space-y-3 p-4">
+                        {Array.from({ length: 5 }).map((_, index) => (
+                            <div key={index} className="skeleton h-14" />
+                        ))}
                     </div>
                 ) : data.items.length ? (
                     <>

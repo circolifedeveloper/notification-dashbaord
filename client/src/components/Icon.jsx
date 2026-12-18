@@ -17,6 +17,9 @@ const PATHS = {
     arrowLeft: "M19 12H5M12 19l-7-7 7-7",
     alert: "M12 9v4M12 17h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z",
     refresh: "M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15",
+    bolt: "M13 2 3 14h9l-1 8 10-12h-9l1-8z",
+    chevronRight: "M9 18l6-6-6-6",
+    calendar: "M19 4H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM16 2v4M8 2v4M3 10h18",
 };
 
 export default function Icon({ name, className = "h-5 w-5" }) {

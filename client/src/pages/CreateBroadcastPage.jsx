@@ -12,14 +12,14 @@ import OfferCountdown from "../components/OfferCountdown.jsx";
 import PhonePreview from "../components/PhonePreview.jsx";
 import Icon from "../components/Icon.jsx";
 import Spinner from "../components/Spinner.jsx";
-import { screenLabel, toLocalInputValue } from "../utils/format.js";
+import { canonicalScreen, contentButtonFromForm, formButtonFromContent, screenLabel, toLocalInputValue } from "../utils/format.js";
 
 const EMPTY_FORM = {
     title: "",
     body: "",
     category: "General",
     subCategory: "Announcement",
-    screen: "notification",
+    screen: "notifications",
     image: null,
     buttons: [],
     countdownEnabled: false,
@@ -78,7 +78,7 @@ export default function CreateBroadcastPage() {
                     body: broadcast.body,
                     category: broadcast.category,
                     subCategory: broadcast.subCategory,
-                    screen: screens.includes(broadcast.screen) ? broadcast.screen : enums.defaultScreen,
+                    screen: canonicalScreen(broadcast.screen, screens, enums.defaultScreen),
                     image: image ? { url: image.url, key: image.key, fileName: image.fileName, mimeType: image.mimeType } : null,
                     countdownEnabled: Boolean(countdown),
                     countdownLabel: countdown?.label || "Offer ends in",
@@ -86,16 +86,7 @@ export default function CreateBroadcastPage() {
                     buttons: content
                         .filter((item) => item.type === "button")
                         .slice(0, enums.maxButtons)
-                        .map((item) =>
-                            item.url
-                                ? { label: item.label || "Open", action: "url", url: item.url, screen: "" }
-                                : {
-                                      label: item.label || "Open",
-                                      action: "screen",
-                                      screen: screens.includes(item.screen) ? item.screen : enums.defaultScreen,
-                                      url: "",
-                                  }
-                        ),
+                        .map((item) => formButtonFromContent(item, screens, enums.defaultScreen)),
                     scheduleLater: Boolean(broadcast.scheduledAt),
                     scheduledAt: toLocalInputValue(broadcast.scheduledAt),
                     audience: {
@@ -119,15 +110,7 @@ export default function CreateBroadcastPage() {
 
     const content = [
         ...(form.image ? [{ type: "image", ...form.image }] : []),
-        ...form.buttons.map((button) => {
-            const action = button.action === "url" ? "url" : "screen";
-            return {
-                type: "button",
-                label: button.label.trim(),
-                action,
-                ...(action === "url" ? { url: (button.url || "").trim() } : { screen: button.screen || "notification" }),
-            };
-        }),
+        ...form.buttons.map((button) => contentButtonFromForm(button, form.screen || "notifications")),
         ...(form.countdownEnabled && form.countdownEndsAt
             ? [
                   {
@@ -147,7 +130,15 @@ export default function CreateBroadcastPage() {
         if (form.buttons.some((button) => button.action === "url" && !button.url.trim())) {
             return toast.error("Every URL button needs an https link");
         }
-        if (form.buttons.some((button) => button.action !== "url" && !button.screen)) {
+        if (
+            form.buttons.some(
+                (button) =>
+                    (button.action === "store" || button.iosUrl) && (!(button.url || "").trim() || !(button.iosUrl || "").trim())
+            )
+        ) {
+            return toast.error("Rate us needs both a Play Store URL and an App Store URL");
+        }
+        if (form.buttons.some((button) => button.action !== "url" && button.action !== "store" && !button.iosUrl && !button.screen)) {
             return toast.error("Every screen button needs an app screen");
         }
         if (!isAudienceComplete(form.audience)) return toast.error("Complete the audience selection");
@@ -196,7 +187,7 @@ export default function CreateBroadcastPage() {
                         <Icon name="arrowLeft" className="h-4 w-4" />
                         Back
                     </Link>
-                    <h1 className="text-xl font-semibold text-slate-900">{isEdit ? "Edit broadcast" : "Create broadcast"}</h1>
+                    <h1 className="page-title">{isEdit ? "Edit broadcast" : "Create broadcast"}</h1>
                     <p className="text-sm text-slate-500">
                         It will be sent for Super Admin approval{isEdit ? " again after saving" : ""} before delivery.
                     </p>
@@ -282,13 +273,14 @@ export default function CreateBroadcastPage() {
 
                     <Section
                         title="Buttons"
-                        description={`Optional. Add up to ${enums.maxButtons} buttons. Each one opens an app screen or a web URL.`}
+                        description={`Optional. Add up to ${enums.maxButtons} buttons. Each one opens an app screen, a web URL, or Rate us (Play Store + App Store).`}
                     >
                         <ScreenButtons
                             value={form.buttons}
                             onChange={(buttons) => setForm((prev) => ({ ...prev, buttons }))}
                             screens={enums.appScreens}
                             max={enums.maxButtons}
+                            defaultScreen={form.screen}
                         />
                     </Section>
 

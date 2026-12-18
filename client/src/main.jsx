@@ -11,7 +11,18 @@ createRoot(document.getElementById("root")).render(
         <BrowserRouter>
             <AuthProvider>
                 <App />
-                <Toaster position="top-right" toastOptions={{ duration: 3500 }} />
+                <Toaster
+                    position="top-right"
+                    toastOptions={{
+                        duration: 3500,
+                        style: {
+                            background: "#FFFFFF",
+                            color: "#242424",
+                            border: "1px solid #E2C7DE",
+                            borderRadius: "14px",
+                        },
+                    }}
+                />
             </AuthProvider>
         </BrowserRouter>
     </StrictMode>

@@ -34,8 +34,8 @@ export default function ApprovalsPage() {
     return (
         <div className="space-y-6">
             <div>
-                <h1 className="text-xl font-semibold text-slate-900">Approvals</h1>
-                <p className="text-sm text-slate-500">Broadcasts waiting for a Super Admin decision. Rejections need a reason.</p>
+                <h1 className="page-title">Approvals</h1>
+                <p className="page-sub">Broadcasts waiting for a Super Admin decision. Rejections need a reason.</p>
             </div>
 
             {loading ? (

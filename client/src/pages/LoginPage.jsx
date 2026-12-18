@@ -5,6 +5,7 @@ import { authApi } from "../api/endpoints.js";
 import { errorMessage } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import Icon from "../components/Icon.jsx";
+import SceneBackdrop from "../components/SceneBackdrop.jsx";
 
 const RESEND_SECONDS = 60;
 
@@ -51,7 +52,7 @@ function OtpInput({ value, onChange, disabled }) {
                 <input
                     key={index}
                     ref={(el) => (refs.current[index] = el)}
-                    className="h-11 w-10 rounded-lg border border-slate-300 text-center text-lg font-semibold focus:border-brand-500 focus:ring-2 focus:ring-brand-100 focus:outline-none sm:h-12 sm:w-12"
+                    className="h-11 w-10 rounded-xl border border-slate-200 bg-white/90 text-center text-lg font-semibold text-brand-800 shadow-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-100 focus:outline-none sm:h-12 sm:w-12"
                     inputMode="numeric"
                     autoComplete={index === 0 ? "one-time-code" : "off"}
                     maxLength={6}
@@ -125,72 +126,93 @@ export default function LoginPage() {
     };
 
     return (
-        <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-brand-50 via-white to-slate-100 p-4">
-            <div className="card w-full max-w-md p-8">
-                <div className="mb-6 flex items-center gap-3">
-                    <div className="rounded-xl bg-brand-600 p-2 text-white">
-                        <Icon name="bell" className="h-6 w-6" />
+        <div className="relative flex min-h-screen items-center justify-center p-4">
+            <SceneBackdrop />
+            <div className="relative z-10 grid w-full max-w-5xl items-center gap-10 lg:grid-cols-2">
+                <div className="page-enter hidden lg:block">
+                    <div className="logo-3d icon-cube mb-6 h-16 w-16">
+                        <Icon name="bell" className="h-7 w-7" />
                     </div>
-                    <div>
-                        <h1 className="text-lg font-semibold text-slate-900">Notification Dashboard</h1>
-                        <p className="text-sm text-slate-500">Sign in with a one-time code</p>
+                    <h1 className="text-4xl font-semibold tracking-tight text-brand-900">Notify teams with Circolife colour and depth.</h1>
+                    <p className="mt-3 max-w-md text-sm leading-6 text-slate-600">
+                        Same OTP sign-in. Broadcasts and automation rules still wait for Super Admin approval before anything is sent.
+                    </p>
+                    <div className="mt-8 flex gap-3">
+                        <span className="float-chip rounded-2xl bg-white/80 px-3 py-2 text-xs font-medium text-brand-700 shadow-sm">Violet brand</span>
+                        <span className="float-chip rounded-2xl bg-white/80 px-3 py-2 text-xs font-medium text-sky-700 shadow-sm" style={{ animationDelay: "-3s" }}>
+                            Ice blue
+                        </span>
+                        <span className="float-chip rounded-2xl bg-white/80 px-3 py-2 text-xs font-medium text-emerald-700 shadow-sm" style={{ animationDelay: "-6s" }}>
+                            Mint
+                        </span>
                     </div>
                 </div>
-
-                {step === "email" ? (
-                    <form onSubmit={requestOtp} className="space-y-4">
+                <div className="card card-lift page-enter w-full p-8">
+                    <div className="mb-6 flex items-center gap-3">
+                        <div className="icon-cube lg:hidden">
+                            <Icon name="bell" className="h-5 w-5" />
+                        </div>
                         <div>
-                            <label className="label" htmlFor="email">
-                                Work email
-                            </label>
-                            <input
-                                id="email"
-                                type="email"
-                                className="input"
-                                placeholder="you@circolife.com"
-                                value={email}
-                                onChange={(event) => setEmail(event.target.value)}
-                                autoComplete="email"
-                                autoFocus
-                                required
-                            />
+                            <h2 className="text-lg font-semibold text-slate-900">Notification Dashboard</h2>
+                            <p className="text-sm text-slate-500">Sign in with a one-time code</p>
                         </div>
-                        <button type="submit" className="btn-primary w-full" disabled={busy}>
-                            {busy ? "Sending code..." : "Send login code"}
-                        </button>
-                        <p className="text-center text-xs text-slate-500">Only registered Admin and Super Admin accounts can sign in.</p>
-                    </form>
-                ) : (
-                    <form onSubmit={verify} className="space-y-5">
-                        <p className="text-sm text-slate-600">
-                            Enter the 6-digit code sent to <span className="font-medium text-slate-900">{email}</span>.
-                        </p>
-                        <OtpInput value={otp} onChange={setOtp} disabled={busy} />
-                        <button type="submit" className="btn-primary w-full" disabled={busy || otp.length !== 6}>
-                            {busy ? "Verifying..." : "Verify and sign in"}
-                        </button>
-                        <div className="flex items-center justify-between text-sm">
-                            <button
-                                type="button"
-                                className="cursor-pointer text-slate-500 hover:text-slate-800"
-                                onClick={() => {
-                                    setStep("email");
-                                    setOtp("");
-                                }}
-                            >
-                                Change email
+                    </div>
+
+                    {step === "email" ? (
+                        <form onSubmit={requestOtp} className="space-y-4">
+                            <div>
+                                <label className="label" htmlFor="email">
+                                    Work email
+                                </label>
+                                <input
+                                    id="email"
+                                    type="email"
+                                    className="input"
+                                    placeholder="you@circolife.com"
+                                    value={email}
+                                    onChange={(event) => setEmail(event.target.value)}
+                                    autoComplete="email"
+                                    autoFocus
+                                    required
+                                />
+                            </div>
+                            <button type="submit" className="btn-primary w-full" disabled={busy}>
+                                {busy ? "Sending code..." : "Send login code"}
                             </button>
-                            <button
-                                type="button"
-                                className="cursor-pointer font-medium text-brand-600 hover:text-brand-700 disabled:cursor-not-allowed disabled:text-slate-400"
-                                onClick={requestOtp}
-                                disabled={cooldown > 0 || busy}
-                            >
-                                {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend code"}
+                            <p className="text-center text-xs text-slate-500">Only registered Admin and Super Admin accounts can sign in.</p>
+                        </form>
+                    ) : (
+                        <form onSubmit={verify} className="space-y-5">
+                            <p className="text-sm text-slate-600">
+                                Enter the 6-digit code sent to <span className="font-medium text-slate-900">{email}</span>.
+                            </p>
+                            <OtpInput value={otp} onChange={setOtp} disabled={busy} />
+                            <button type="submit" className="btn-primary w-full" disabled={busy || otp.length !== 6}>
+                                {busy ? "Verifying..." : "Verify and sign in"}
                             </button>
-                        </div>
-                    </form>
-                )}
+                            <div className="flex items-center justify-between text-sm">
+                                <button
+                                    type="button"
+                                    className="cursor-pointer text-slate-500 hover:text-slate-800"
+                                    onClick={() => {
+                                        setStep("email");
+                                        setOtp("");
+                                    }}
+                                >
+                                    Change email
+                                </button>
+                                <button
+                                    type="button"
+                                    className="cursor-pointer font-medium text-brand-600 hover:text-brand-700 disabled:cursor-not-allowed disabled:text-slate-400"
+                                    onClick={requestOtp}
+                                    disabled={cooldown > 0 || busy}
+                                >
+                                    {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend code"}
+                                </button>
+                            </div>
+                        </form>
+                    )}
+                </div>
             </div>
         </div>
     );

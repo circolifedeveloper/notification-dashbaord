@@ -7,6 +7,12 @@ import CreateBroadcastPage from "./pages/CreateBroadcastPage.jsx";
 import BroadcastListPage from "./pages/BroadcastListPage.jsx";
 import BroadcastDetailPage from "./pages/BroadcastDetailPage.jsx";
 import ApprovalsPage from "./pages/ApprovalsPage.jsx";
+import RuleListPage from "./pages/RuleListPage.jsx";
+import CreateRulePage from "./pages/CreateRulePage.jsx";
+import RuleDetailPage from "./pages/RuleDetailPage.jsx";
+import AisensyListPage from "./pages/AisensyListPage.jsx";
+import AisensyDetailPage from "./pages/AisensyDetailPage.jsx";
+import CalendarPage from "./pages/CalendarPage.jsx";
 import { EnumsProvider } from "./context/EnumsContext.jsx";
 
 export default function App() {
@@ -22,10 +28,17 @@ export default function App() {
                     }
                 >
                     <Route index element={<DashboardPage />} />
+                    <Route path="calendar" element={<CalendarPage />} />
                     <Route path="broadcasts" element={<BroadcastListPage />} />
                     <Route path="broadcasts/new" element={<CreateBroadcastPage />} />
                     <Route path="broadcasts/:id" element={<BroadcastDetailPage />} />
                     <Route path="broadcasts/:id/edit" element={<CreateBroadcastPage />} />
+                    <Route path="whatsapp" element={<AisensyListPage />} />
+                    <Route path="whatsapp/:campaignId" element={<AisensyDetailPage />} />
+                    <Route path="rules" element={<RuleListPage />} />
+                    <Route path="rules/new" element={<CreateRulePage />} />
+                    <Route path="rules/:id" element={<RuleDetailPage />} />
+                    <Route path="rules/:id/edit" element={<CreateRulePage />} />
                     <Route element={<ProtectedRoute roles={["superAdmin"]} />}>
                         <Route path="approvals" element={<ApprovalsPage />} />
                     </Route>

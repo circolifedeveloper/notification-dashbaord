@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import StatusBadge from "./StatusBadge.jsx";
-import { AUDIENCE_LABELS, audienceSummary, formatDateTime } from "../utils/format.js";
+import RoleBadge from "./RoleBadge.jsx";
+import { AUDIENCE_LABELS, audienceSummary, formatDateTime, formatRelativeTime } from "../utils/format.js";
 
 function reasonText(item) {
     if (item.status === "rejected") return item.rejectionReason || "Rejected";
@@ -13,7 +14,7 @@ function reasonText(item) {
 function BroadcastCard({ item, actions }) {
     const extra = reasonText(item);
     return (
-        <article className="border-b border-slate-100 p-4 last:border-b-0">
+        <article className="table-row-anim border-b border-slate-100 p-4 last:border-b-0">
             <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
                     <Link to={`/broadcasts/${item._id}`} className="font-medium break-words text-slate-900 hover:text-brand-700">
@@ -21,6 +22,7 @@ function BroadcastCard({ item, actions }) {
                     </Link>
                     <p className="text-xs text-slate-500">
                         {item.category} · {item.subCategory}
+                        {item.source?.type === "rule" ? " · From rule" : ""}
                     </p>
                 </div>
                 <StatusBadge status={item.status} />
@@ -33,8 +35,13 @@ function BroadcastCard({ item, actions }) {
                 </div>
                 <div>
                     <dt className="text-slate-400">Created</dt>
-                    <dd className="text-slate-700">{item.createdBy?.name}</dd>
-                    <dd className="text-slate-500">{formatDateTime(item.createdAt)}</dd>
+                    <dd className="flex items-center gap-2 text-slate-700">
+                        {item.createdBy?.name}
+                        <RoleBadge role={item.createdBy?.role} />
+                    </dd>
+                    <dd className="text-slate-500" title={formatDateTime(item.createdAt)}>
+                        {formatRelativeTime(item.createdAt)}
+                    </dd>
                 </div>
             </dl>
             {item.scheduledAt && ["pending", "approved"].includes(item.status) && (
@@ -54,7 +61,7 @@ export default function BroadcastTable({ items, showReason = true, actions }) {
                     <BroadcastCard key={item._id} item={item} actions={actions} />
                 ))}
             </div>
-            <div className="hidden overflow-x-auto xl:block">
+            <div className="hidden overflow-x-clip xl:block">
                 <table className="min-w-full divide-y divide-slate-200 text-sm">
                     <thead className="bg-slate-50 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
                         <tr>
@@ -69,13 +76,14 @@ export default function BroadcastTable({ items, showReason = true, actions }) {
                     </thead>
                     <tbody className="divide-y divide-slate-100 bg-white">
                         {items.map((item) => (
-                            <tr key={item._id} className="align-top hover:bg-slate-50">
+                            <tr key={item._id} className="table-row-anim align-top">
                                 <td className="max-w-xs px-4 py-3">
                                     <Link to={`/broadcasts/${item._id}`} className="font-medium text-slate-900 hover:text-brand-700">
                                         {item.title}
                                     </Link>
                                     <p className="truncate text-xs text-slate-500">
                                         {item.category} · {item.subCategory}
+                                        {item.source?.type === "rule" ? " · From rule" : ""}
                                     </p>
                                 </td>
                                 <td className="px-4 py-3">
@@ -90,9 +98,13 @@ export default function BroadcastTable({ items, showReason = true, actions }) {
                                 </td>
                                 <td className="px-4 py-3">
                                     <p className="text-slate-700">{item.createdBy?.name}</p>
-                                    <p className="text-xs text-slate-500">{item.createdBy?.role === "superAdmin" ? "Super Admin" : "Admin"}</p>
+                                    <div className="mt-1">
+                                        <RoleBadge role={item.createdBy?.role} />
+                                    </div>
                                 </td>
-                                <td className="px-4 py-3 whitespace-nowrap text-slate-600">{formatDateTime(item.createdAt)}</td>
+                                <td className="px-4 py-3 whitespace-nowrap text-slate-600" title={formatDateTime(item.createdAt)}>
+                                    {formatRelativeTime(item.createdAt)}
+                                </td>
                                 {showReason && (
                                     <td className="max-w-xs px-4 py-3 text-xs break-words">
                                         {item.status === "rejected" && <p className="text-rose-600">{item.rejectionReason}</p>}
