@@ -1,6 +1,8 @@
 import Broadcast from "../models/Broadcast.js";
 import { BROADCAST_STATUS } from "../constants.js";
 import { dispatchBroadcast } from "./dispatchService.js";
+import { enqueueDueRules } from "./ruleService.js";
+import { maybeSendWeeklyReport } from "./weeklyReportService.js";
 
 const INTERVAL_MS = 60 * 1000;
 let timer = null;
@@ -24,6 +26,9 @@ async function tick() {
                 console.error(`[Scheduler] Broadcast ${_id} failed:`, error.message)
             );
         }
+
+        await enqueueDueRules();
+        await maybeSendWeeklyReport();
     } catch (error) {
         console.error("[Scheduler] Tick failed:", error.message);
     } finally {
@@ -50,9 +55,30 @@ async function failInterrupted() {
     if (result.modifiedCount) console.warn(`[Scheduler] Marked ${result.modifiedCount} interrupted broadcast(s) as failed`);
 }
 
+async function approveQueuedRuleBroadcasts() {
+    const result = await Broadcast.updateMany(
+        { status: BROADCAST_STATUS.PENDING, "source.type": "rule" },
+        {
+            $set: { status: BROADCAST_STATUS.APPROVED, reviewedAt: new Date() },
+            $push: {
+                history: {
+                    action: "approved",
+                    by: { name: "System" },
+                    note: "Sent from an approved rule; no extra broadcast approval",
+                    at: new Date(),
+                },
+            },
+        }
+    );
+    if (result.modifiedCount) {
+        console.log(`[Scheduler] Auto-approved ${result.modifiedCount} rule-created broadcast(s)`);
+    }
+}
+
 export function startScheduler() {
     if (timer) return;
     failInterrupted()
+        .then(approveQueuedRuleBroadcasts)
         .catch((error) => console.error("[Scheduler] Startup check failed:", error.message))
         .finally(() => {
             tick();

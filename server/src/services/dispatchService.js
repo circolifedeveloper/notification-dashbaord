@@ -90,7 +90,7 @@ export async function dispatchBroadcast(id) {
             const targeted = await users.countDocuments(filter);
             await Broadcast.updateOne({ _id: id }, { $set: { "stats.targeted": targeted } });
 
-            const extras = broadcastExtras(broadcast.content || []);
+            const extras = broadcastExtras(broadcast.content || [], broadcast.screen);
             const totals = { delivered: 0, failed: 0, skippedNoToken: 0 };
             const cursor = users
                 .find(filter, { projection: { _id: 1, customerId: 1, role: 1, customerIds: 1, notificationId: 1 } })

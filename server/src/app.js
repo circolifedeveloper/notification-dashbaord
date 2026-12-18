@@ -10,6 +10,10 @@ import metaRoutes from "./routes/metaRoutes.js";
 import customerRoutes from "./routes/customerRoutes.js";
 import audienceRoutes from "./routes/audienceRoutes.js";
 import broadcastRoutes from "./routes/broadcastRoutes.js";
+import ruleRoutes from "./routes/ruleRoutes.js";
+import aisensyRoutes from "./routes/aisensyRoutes.js";
+import calendarRoutes from "./routes/calendarRoutes.js";
+import reportRoutes from "./routes/reportRoutes.js";
 
 const app = express();
 
@@ -37,6 +41,10 @@ app.use("/api/meta", metaRoutes);
 app.use("/api/customers", customerRoutes);
 app.use("/api/audience", audienceRoutes);
 app.use("/api/broadcasts", broadcastRoutes);
+app.use("/api/rules", ruleRoutes);
+app.use("/api/aisensy", aisensyRoutes);
+app.use("/api/calendar", calendarRoutes);
+app.use("/api/reports", reportRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

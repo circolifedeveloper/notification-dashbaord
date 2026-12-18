@@ -4,13 +4,21 @@ import {
     AUDIENCE_MODES,
     BROADCAST_STATUS,
     CONTENT_TYPES,
+    DEFAULT_RULE_TIMEZONE,
     DEFAULT_SCREEN,
     IMAGE_MIME_TYPES,
     MAX_BUTTONS,
     MAX_COUNTDOWNS,
     MAX_IMAGES,
+    MAX_RULE_INTERVAL_MINUTES,
+    MIN_RULE_INTERVAL_MINUTES,
     NOTIFICATION_CATEGORIES,
     NOTIFICATION_SUBCATEGORIES,
+    RULE_CONDITION_FIELDS,
+    RULE_CONDITION_OPS,
+    RULE_RUN_STATUS,
+    RULE_STATUS,
+    RULE_TRIGGER_KINDS,
 } from "../constants.js";
 import { customersCollection } from "../config/collections.js";
 import { previewAudience } from "../services/audienceService.js";
@@ -32,6 +40,14 @@ export function enums(req, res) {
             maxButtons: MAX_BUTTONS,
             maxCountdowns: MAX_COUNTDOWNS,
             imageMimeTypes: IMAGE_MIME_TYPES,
+            ruleStatuses: Object.values(RULE_STATUS),
+            ruleTriggerKinds: RULE_TRIGGER_KINDS,
+            ruleRunStatuses: Object.values(RULE_RUN_STATUS),
+            ruleConditionFields: RULE_CONDITION_FIELDS,
+            ruleConditionOps: RULE_CONDITION_OPS,
+            ruleTimezone: DEFAULT_RULE_TIMEZONE,
+            minRuleIntervalMinutes: MIN_RULE_INTERVAL_MINUTES,
+            maxRuleIntervalMinutes: MAX_RULE_INTERVAL_MINUTES,
         },
     });
 }

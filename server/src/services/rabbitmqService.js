@@ -13,6 +13,8 @@ async function open() {
     await ch.assertExchange(env.rabbit.exchange, "topic", { durable: true });
     await ch.assertQueue(env.rabbit.queue, { durable: true });
     await ch.bindQueue(env.rabbit.queue, env.rabbit.exchange, env.rabbit.routingKey);
+    await ch.assertQueue(env.rabbit.ruleQueue, { durable: true });
+    await ch.bindQueue(env.rabbit.ruleQueue, env.rabbit.exchange, env.rabbit.ruleRoutingKey);
 
     const reset = () => {
         connection = null;

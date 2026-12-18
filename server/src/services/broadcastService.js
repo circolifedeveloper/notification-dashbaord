@@ -20,6 +20,7 @@ export async function createBroadcast(user, body) {
     const broadcast = await Broadcast.create({
         ...input,
         status: BROADCAST_STATUS.PENDING,
+        source: { type: "manual" },
         createdBy: by,
         history: [{ action: "created", by }],
     });
@@ -38,6 +39,7 @@ export async function listBroadcasts(user, query) {
     if (query.audienceMode) filter["audience.mode"] = String(query.audienceMode);
     if (query.createdBy === "me") filter["createdBy.id"] = user._id;
     else if (isObjectId(query.createdBy)) filter["createdBy.id"] = new mongoose.Types.ObjectId(query.createdBy);
+    if (isObjectId(query.ruleId)) filter["source.ruleId"] = new mongoose.Types.ObjectId(query.ruleId);
 
     const createdAt = {};
     if (query.from) {

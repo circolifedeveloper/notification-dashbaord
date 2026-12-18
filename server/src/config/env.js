@@ -33,6 +33,13 @@ const env = {
         exchange: "notifications",
         queue: "inAppQueue",
         routingKey: "notification.inAppQueue",
+        ruleQueue: "ruleEvaluateQueue",
+        ruleRoutingKey: "notification.rule.evaluate",
+    },
+    /** Project API key from AiSensy Developer Hub. Not the campaign-send API key. */
+    aisensy: {
+        projectId: process.env.AISENSY_PROJECT_ID || "",
+        apiPwd: process.env.AISENSY_PROJECT_API_PWD || "",
     },
 };
 

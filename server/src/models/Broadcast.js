@@ -24,6 +24,8 @@ const contentItemSchema = new mongoose.Schema(
         mimeType: { type: String, trim: true },
         label: { type: String, trim: true },
         screen: { type: String, trim: true },
+        /** App Store URL when this button is Rate us (Play Store stays on `url`). */
+        iosUrl: { type: String, trim: true },
         endsAt: { type: Date },
     },
     { _id: false }
@@ -77,6 +79,19 @@ const broadcastSchema = new mongoose.Schema(
         scheduledAt: { type: Date },
         rejectionReason: { type: String, trim: true, maxlength: 1000 },
 
+        source: {
+            type: new mongoose.Schema(
+                {
+                    type: { type: String, enum: ["manual", "rule"], default: "manual" },
+                    ruleId: { type: ObjectId, ref: "NotificationRule" },
+                    ruleName: { type: String, trim: true },
+                    runId: { type: ObjectId, ref: "RuleRun" },
+                },
+                { _id: false }
+            ),
+            default: () => ({ type: "manual" }),
+        },
+
         createdBy: { type: actorSchema, required: true },
         reviewedBy: actorSchema,
         reviewedAt: { type: Date },
@@ -97,6 +112,7 @@ const broadcastSchema = new mongoose.Schema(
 broadcastSchema.index({ createdAt: -1 });
 broadcastSchema.index({ "createdBy.id": 1, createdAt: -1 });
 broadcastSchema.index({ status: 1, scheduledAt: 1 });
+broadcastSchema.index({ "source.ruleId": 1, createdAt: -1 });
 
 const Broadcast = mongoose.model("Broadcast", broadcastSchema);
 export default Broadcast;

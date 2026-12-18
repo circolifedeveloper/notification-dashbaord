@@ -1,17 +1,23 @@
 import mongoose from "mongoose";
 import {
     APP_SCREENS,
+    SCREEN_ALIASES,
     APP_USER_ROLES,
     AUDIENCE_MODES,
     CONTENT_TYPES,
+    DEFAULT_RULE_TIMEZONE,
     DEFAULT_SCREEN,
     IMAGE_MIME_TYPES,
     MAX_BUTTONS,
     MAX_CONTENT_ITEMS,
     MAX_COUNTDOWNS,
     MAX_IMAGES,
+    MAX_RULE_INTERVAL_MINUTES,
+    MIN_RULE_INTERVAL_MINUTES,
     NOTIFICATION_CATEGORIES,
     NOTIFICATION_SUBCATEGORIES,
+    RULE_CONDITION_OPS,
+    RULE_TRIGGER_KINDS,
 } from "../constants.js";
 import { badRequest } from "./httpError.js";
 
@@ -61,6 +67,13 @@ function matchEnum(value, allowed, field) {
     return found;
 }
 
+function matchScreen(value, field) {
+    if (typeof value !== "string") throw badRequest(`${field} is required`);
+    const raw = value.trim();
+    const mapped = SCREEN_ALIASES[raw] || raw;
+    return matchEnum(mapped, APP_SCREENS, field);
+}
+
 function normalizeContentItem(item, index) {
     const at = `content[${index + 1}]`;
     if (!item || typeof item !== "object" || Array.isArray(item)) throw badRequest(`${at} must be an object`);
@@ -78,11 +91,19 @@ function normalizeContentItem(item, index) {
     }
     if (type === "button") {
         out.label = text(item.label, "Button label", { required: true, max: 30 });
-        const action = item.action === "url" || (item.url && !item.screen) ? "url" : "screen";
-        if (action === "url") {
+        const action =
+            item.action === "store" || (item.iosUrl && item.url)
+                ? "store"
+                : item.action === "url" || (item.url && !item.screen)
+                  ? "url"
+                  : "screen";
+        if (action === "store") {
+            out.url = httpUrl(item.url, `Button "${out.label}" Play Store URL`, { required: true });
+            out.iosUrl = httpUrl(item.iosUrl, `Button "${out.label}" App Store URL`, { required: true });
+        } else if (action === "url") {
             out.url = httpUrl(item.url, `Button "${out.label}" URL`, { required: true });
         } else {
-            out.screen = matchEnum(item.screen || DEFAULT_SCREEN, APP_SCREENS, `Button "${out.label}" screen`);
+            out.screen = matchScreen(item.screen || DEFAULT_SCREEN, `Button "${out.label}" screen`);
         }
     }
     if (type === "countdown") {
@@ -144,7 +165,7 @@ export function normalizeBroadcastInput(body = {}) {
     const message = text(body.body, "Message", { required: true, max: 1000 });
     const category = matchEnum(body.category, NOTIFICATION_CATEGORIES, "Category");
     const subCategory = matchEnum(body.subCategory, NOTIFICATION_SUBCATEGORIES, "Sub category");
-    const screen = body.screen ? matchEnum(body.screen, APP_SCREENS, "Open screen") : DEFAULT_SCREEN;
+    const screen = body.screen ? matchScreen(body.screen, "Open screen") : DEFAULT_SCREEN;
     const content = normalizeContent(body.content);
 
     let scheduledAt = null;
@@ -164,6 +185,107 @@ export function normalizeBroadcastInput(body = {}) {
         content,
         audience: normalizeAudience(body.audience),
         scheduledAt,
+    };
+}
+
+const CONDITION_FIELD_RE = /^[a-zA-Z][a-zA-Z0-9._-]{0,80}$/;
+
+function normalizeConditionValue(op, value, field) {
+    if (op === "exists") {
+        if (value == null || value === "") return true;
+        if (typeof value === "boolean") return value;
+        if (value === "true" || value === "false") return value === "true";
+        throw badRequest(`${field} exists value must be true or false`);
+    }
+    if (op === "in") {
+        const list = Array.isArray(value)
+            ? value
+            : typeof value === "string"
+              ? value.split(",").map((item) => item.trim()).filter(Boolean)
+              : [];
+        if (!list.length) throw badRequest(`${field} needs at least one value for "in"`);
+        return list.slice(0, 50).map((item) => (typeof item === "string" ? item.trim() : item));
+    }
+    if (value == null || value === "") throw badRequest(`${field} needs a value`);
+    return value;
+}
+
+function normalizeConditions(raw) {
+    if (raw == null || raw === "") return { version: 1, all: [] };
+    if (typeof raw !== "object" || Array.isArray(raw)) throw badRequest("conditions must be an object");
+    const list = raw.all == null ? [] : raw.all;
+    if (!Array.isArray(list)) throw badRequest("conditions.all must be a list");
+    if (list.length > 20) throw badRequest("At most 20 conditions are allowed");
+    const all = list.map((clause, index) => {
+        const at = `conditions[${index + 1}]`;
+        if (!clause || typeof clause !== "object") throw badRequest(`${at} must be an object`);
+        const fieldRaw = text(clause.field, `${at}.field`, { required: true, max: 80 });
+        if (!CONDITION_FIELD_RE.test(fieldRaw)) throw badRequest(`${at}.field is not a valid field name`);
+        const op = matchEnum(clause.op, RULE_CONDITION_OPS, `${at}.op`);
+        return { field: fieldRaw, op, value: normalizeConditionValue(op, clause.value, at) };
+    });
+    return { version: 1, all };
+}
+
+function normalizeTrigger(raw) {
+    if (!raw || typeof raw !== "object") throw badRequest("trigger is required");
+    const kind = matchEnum(raw.kind, RULE_TRIGGER_KINDS, "trigger.kind");
+    const timezone = text(raw.timezone, "timezone", { max: 80 }) || DEFAULT_RULE_TIMEZONE;
+    const cron = text(raw.cron, "cron", { max: 80 });
+
+    if (kind === "manual") {
+        return { kind, timezone, ...(cron ? { cron } : {}) };
+    }
+
+    const intervalMinutes = Number(raw.intervalMinutes);
+    if (!Number.isInteger(intervalMinutes) || intervalMinutes < MIN_RULE_INTERVAL_MINUTES) {
+        throw badRequest(`Schedule interval must be at least ${MIN_RULE_INTERVAL_MINUTES} minutes`);
+    }
+    if (intervalMinutes > MAX_RULE_INTERVAL_MINUTES) {
+        throw badRequest(`Schedule interval must be at most ${MAX_RULE_INTERVAL_MINUTES} minutes`);
+    }
+    return { kind, intervalMinutes, timezone, ...(cron ? { cron } : {}) };
+}
+
+function normalizeThrottle(raw) {
+    if (raw == null || raw === "") return { cooldownMinutes: 0, maxBroadcastsPerDay: 1 };
+    if (typeof raw !== "object") throw badRequest("throttle must be an object");
+    const cooldownMinutes = raw.cooldownMinutes == null || raw.cooldownMinutes === "" ? 0 : Number(raw.cooldownMinutes);
+    const maxBroadcastsPerDay =
+        raw.maxBroadcastsPerDay == null || raw.maxBroadcastsPerDay === "" ? 1 : Number(raw.maxBroadcastsPerDay);
+    if (!Number.isInteger(cooldownMinutes) || cooldownMinutes < 0 || cooldownMinutes > MAX_RULE_INTERVAL_MINUTES) {
+        throw badRequest("Cooldown must be a whole number of minutes");
+    }
+    if (!Number.isInteger(maxBroadcastsPerDay) || maxBroadcastsPerDay < 1 || maxBroadcastsPerDay > 1000) {
+        throw badRequest("Max broadcasts per day must be between 1 and 1000");
+    }
+    return { cooldownMinutes, maxBroadcastsPerDay };
+}
+
+export function normalizeRuleInput(body = {}) {
+    const name = text(body.name, "Name", { required: true, max: 120 });
+    const description = text(body.description, "Description", { max: 500 });
+    const templateBody = body.template && typeof body.template === "object" ? body.template : body;
+    const template = normalizeBroadcastInput({
+        ...templateBody,
+        audience: body.audience,
+        scheduledAt: null,
+    });
+    return {
+        name,
+        description,
+        trigger: normalizeTrigger(body.trigger),
+        conditions: normalizeConditions(body.conditions),
+        audience: template.audience,
+        template: {
+            title: template.title,
+            body: template.body,
+            category: template.category,
+            subCategory: template.subCategory,
+            screen: template.screen,
+            content: template.content,
+        },
+        throttle: normalizeThrottle(body.throttle),
     };
 }
 

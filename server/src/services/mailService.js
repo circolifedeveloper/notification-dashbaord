@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import env from "../config/env.js";
+import { weeklyReportHtml, weeklyReportText } from "./weeklyReportEmail.js";
 
 let transporter;
 
@@ -23,6 +24,22 @@ function otpEmailHtml(name, otp) {
       <p style="font-size: 32px; letter-spacing: 8px; font-weight: bold; color: #0f172a; background: #e0f2fe; padding: 12px 20px; border-radius: 8px; text-align: center;">${otp}</p>
       <p style="color: #64748b; font-size: 13px;">This code expires in 5 minutes. If you did not request it, you can ignore this email.</p>
     </div>`;
+}
+
+export async function sendWeeklyReportEmail({ to, name, report }) {
+    if (!env.mailer.user || !env.mailer.pass) {
+        if (env.isProduction) throw new Error("Mailer is not configured");
+        return;
+    }
+
+    const calendarUrl = env.clientOrigins[0] ? `${env.clientOrigins[0].replace(/\/$/, "")}/calendar` : "";
+    await getTransporter().sendMail({
+        from: `"Circolife" <${env.mailer.from}>`,
+        to,
+        subject: `Circolife weekly report · ${report.label}`,
+        text: weeklyReportText({ name, report }),
+        html: weeklyReportHtml({ name, report, calendarUrl }),
+    });
 }
 
 export async function sendOtpEmail({ to, name, otp }) {
