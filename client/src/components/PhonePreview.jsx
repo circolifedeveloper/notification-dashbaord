@@ -17,7 +17,7 @@ export default function PhonePreview({ title, body, category, content = [] }) {
     }, [countdown]);
 
     return (
-        <div className="mx-auto w-full max-w-[300px] rounded-[2.2rem] border-8 border-slate-800 bg-slate-800 shadow-xl">
+        <div className="preview-light mx-auto w-full max-w-[300px] rounded-[2.2rem] border-8 border-slate-800 bg-slate-800 shadow-xl">
             <div className="rounded-[1.6rem] bg-gradient-to-b from-slate-100 to-slate-200 px-3 pt-6 pb-8">
                 <p className="mb-4 text-center text-3xl font-light text-slate-700">9:41</p>
                 <div className="overflow-hidden rounded-2xl bg-white/95 shadow">
@@ -31,7 +31,8 @@ export default function PhonePreview({ title, body, category, content = [] }) {
                     </div>
                     <div className="px-3 pt-1 pb-3">
                         <p className="text-sm font-semibold break-words text-slate-900">{title || "Notification title"}</p>
-                        <p className="text-xs break-words whitespace-pre-line text-slate-600">{body || "Your message will appear here."}</p>
+                        <p className="mt-0.5 text-xs break-words whitespace-pre-line text-slate-600">{body || "Your message will appear here."}</p>
+                        <p className="mt-2 text-[10px] font-medium text-brand-600">Tap to open in the app</p>
                     </div>
                     {image && <NotificationImage src={image.url} />}
                     {countdown && (

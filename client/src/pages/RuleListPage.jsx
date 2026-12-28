@@ -132,7 +132,9 @@ export default function RuleListPage() {
                 ) : data.items.length ? (
                     <>
                         <div className="divide-y divide-slate-100">
-                            {data.items.map((item) => (
+                            {data.items.map((item) => {
+                                const previewImage = (item.template?.content || []).find((entry) => entry.type === "image" && entry.url);
+                                return (
                                 <article key={item._id} className="table-row-anim flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
                                     <div className="min-w-0">
                                         <Link to={`/rules/${item._id}`} className="font-medium text-slate-900 hover:text-brand-700">
@@ -143,6 +145,29 @@ export default function RuleListPage() {
                                             {item.trigger?.kind === "schedule" ? ` · ${intervalLabel(item.trigger.intervalMinutes)}` : ""}
                                             {item.conditions?.all?.length ? ` · ${item.conditions.all.length} condition(s)` : " · no extra conditions"}
                                         </p>
+                                        {item.template?.title && (
+                                            <div className="mt-2 max-w-xl rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                                                {previewImage && (
+                                                    <img
+                                                        src={previewImage.url}
+                                                        alt=""
+                                                        className="mb-2 aspect-[2/1] w-full rounded-lg object-cover"
+                                                    />
+                                                )}
+                                                <p className="text-sm font-semibold text-slate-900">{item.template.title}</p>
+                                                {item.template.body && (
+                                                    <p className="mt-0.5 line-clamp-2 text-xs text-slate-600">{item.template.body}</p>
+                                                )}
+                                                {(item.template.content || []).some((entry) => entry.type === "button") && (
+                                                    <p className="mt-1.5 text-xs font-medium text-brand-600">
+                                                        {(item.template.content || [])
+                                                            .filter((entry) => entry.type === "button")
+                                                            .map((entry) => entry.label)
+                                                            .join("  ·  ")}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        )}
                                         <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                                             Created by {item.createdBy?.name}
                                             <RoleBadge role={item.createdBy?.role} />
@@ -172,7 +197,8 @@ export default function RuleListPage() {
                                         </Link>
                                     </div>
                                 </article>
-                            ))}
+                                );
+                            })}
                         </div>
                         <Pagination page={data.page} totalPages={data.totalPages} total={data.total} onChange={(p) => updateParam("page", String(p))} />
                     </>

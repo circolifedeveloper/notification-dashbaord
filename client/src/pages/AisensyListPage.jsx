@@ -13,10 +13,13 @@ import { STATUS_META, formatDateTime, formatRelativeTime } from "../utils/format
 
 const FILTERS = [
     { key: "", label: "All" },
+    { key: "SCHEDULED", label: "Scheduled" },
+    { key: "SENDING", label: "Sending" },
     { key: "LIVE", label: "Active" },
     { key: "SENT", label: "Sent" },
     { key: "PAUSED", label: "Paused" },
     { key: "STOPPED", label: "Stopped" },
+    { key: "FAILED", label: "Failed" },
 ];
 
 export default function AisensyListPage() {
@@ -146,6 +149,9 @@ export default function AisensyListPage() {
                                                 </Link>
                                                 <div className="mt-1 flex flex-wrap items-center gap-2">
                                                     <StatusBadge status={item.status} />
+                                                    {item.status === "SCHEDULED" && item.scheduledAt ? (
+                                                        <span className="text-xs text-amber-700">Sends {formatDateTime(item.scheduledAt)}</span>
+                                                    ) : null}
                                                     {item.templateName ? <span className="truncate text-xs text-slate-500">{item.templateName}</span> : null}
                                                 </div>
                                             </td>

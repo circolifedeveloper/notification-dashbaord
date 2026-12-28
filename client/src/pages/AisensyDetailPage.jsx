@@ -99,6 +99,9 @@ export default function AisensyDetailPage() {
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                         <StatusBadge status={campaign.status} />
                         <span className="text-xs text-slate-500">{formatDateTime(campaign.aisensyCreatedAt)}</span>
+                        {campaign.status === "SCHEDULED" && campaign.scheduledAt ? (
+                            <span className="text-xs text-amber-700">Sends {formatDateTime(campaign.scheduledAt)}</span>
+                        ) : null}
                         {campaign.syncedAt ? <span className="text-xs text-slate-400">Updated {formatRelativeTime(campaign.syncedAt)}</span> : null}
                         {campaign.audienceSize ? <span className="text-xs text-slate-500">Audience {Number(campaign.audienceSize).toLocaleString("en-IN")}</span> : null}
                     </div>
@@ -178,7 +181,9 @@ export default function AisensyDetailPage() {
                     )}
                 </div>
                 <div className="card bg-[#f6f1ea] p-5">
-                    <h2 className="mb-4 text-center text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase">Message sent</h2>
+                    <h2 className="mb-4 text-center text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase">
+                        {campaign.status === "SCHEDULED" ? "Scheduled message" : "Message sent"}
+                    </h2>
                     <WhatsAppTemplate template={campaign.template} />
                 </div>
             </div>

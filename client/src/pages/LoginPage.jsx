@@ -6,6 +6,7 @@ import { errorMessage } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import Icon from "../components/Icon.jsx";
 import SceneBackdrop from "../components/SceneBackdrop.jsx";
+import { ThemeToggle } from "../context/ThemeContext.jsx";
 
 const RESEND_SECONDS = 60;
 
@@ -52,7 +53,7 @@ function OtpInput({ value, onChange, disabled }) {
                 <input
                     key={index}
                     ref={(el) => (refs.current[index] = el)}
-                    className="h-11 w-10 rounded-xl border border-slate-200 bg-white/90 text-center text-lg font-semibold text-brand-800 shadow-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-100 focus:outline-none sm:h-12 sm:w-12"
+                    className="h-12 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white/90 text-center text-lg font-semibold text-brand-800 shadow-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-100 focus:outline-none"
                     inputMode="numeric"
                     autoComplete={index === 0 ? "one-time-code" : "off"}
                     maxLength={6}
@@ -128,33 +129,37 @@ export default function LoginPage() {
     return (
         <div className="relative flex min-h-screen items-center justify-center p-4">
             <SceneBackdrop />
-            <div className="relative z-10 grid w-full max-w-5xl items-center gap-10 lg:grid-cols-2">
+            <div className="fixed top-4 right-4 z-20">
+                <ThemeToggle />
+            </div>
+            <div className="relative z-10 grid w-full max-w-5xl items-center gap-8 lg:grid-cols-2 lg:gap-10">
                 <div className="page-enter hidden lg:block">
                     <div className="logo-3d icon-cube mb-6 h-16 w-16">
                         <Icon name="bell" className="h-7 w-7" />
                     </div>
-                    <h1 className="text-4xl font-semibold tracking-tight text-brand-900">Notify teams with Circolife colour and depth.</h1>
+                    <p className="text-xs font-semibold tracking-[0.16em] text-brand-700 uppercase">A Circolife product</p>
+                    <h1 className="mt-2 text-4xl font-semibold tracking-tight text-brand-900 dark:text-[#f6edf5]">Circo Cast</h1>
                     <p className="mt-3 max-w-md text-sm leading-6 text-slate-600">
-                        Same OTP sign-in. Broadcasts and automation rules still wait for Super Admin approval before anything is sent.
+                        Send Circolife app broadcasts and WhatsApp campaigns. A Super Admin still approves before a manual broadcast goes out.
                     </p>
                     <div className="mt-8 flex gap-3">
-                        <span className="float-chip rounded-2xl bg-white/80 px-3 py-2 text-xs font-medium text-brand-700 shadow-sm">Violet brand</span>
-                        <span className="float-chip rounded-2xl bg-white/80 px-3 py-2 text-xs font-medium text-sky-700 shadow-sm" style={{ animationDelay: "-3s" }}>
+                        <span className="float-chip rounded-2xl bg-white/80 px-3 py-2 text-xs font-medium text-brand-700 shadow-sm dark:text-brand-200">Violet brand</span>
+                        <span className="float-chip rounded-2xl bg-white/80 px-3 py-2 text-xs font-medium text-sky-700 shadow-sm dark:text-sky-200" style={{ animationDelay: "-3s" }}>
                             Ice blue
                         </span>
-                        <span className="float-chip rounded-2xl bg-white/80 px-3 py-2 text-xs font-medium text-emerald-700 shadow-sm" style={{ animationDelay: "-6s" }}>
+                        <span className="float-chip rounded-2xl bg-white/80 px-3 py-2 text-xs font-medium text-emerald-700 shadow-sm dark:text-emerald-200" style={{ animationDelay: "-6s" }}>
                             Mint
                         </span>
                     </div>
                 </div>
-                <div className="card card-lift page-enter w-full p-8">
+                <div className="card card-lift page-enter w-full p-5 sm:p-8">
                     <div className="mb-6 flex items-center gap-3">
                         <div className="icon-cube lg:hidden">
                             <Icon name="bell" className="h-5 w-5" />
                         </div>
                         <div>
-                            <h2 className="text-lg font-semibold text-slate-900">Notification Dashboard</h2>
-                            <p className="text-sm text-slate-500">Sign in with a one-time code</p>
+                            <h2 className="text-lg font-semibold text-slate-900">Circo Cast</h2>
+                            <p className="text-sm text-slate-500">A Circolife product · one-time code</p>
                         </div>
                     </div>
 

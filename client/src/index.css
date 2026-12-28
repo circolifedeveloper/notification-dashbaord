@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* Circolife ConstantColors (constant_colors.dart) */
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -260,7 +262,7 @@
   }
 
   .page-title {
-    @apply text-2xl font-semibold tracking-tight text-slate-900;
+    @apply text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl;
   }
 
   .page-sub {
@@ -441,6 +443,141 @@
 }
 .table-row-anim:hover {
   background: #fef9f5;
+}
+
+html.dark {
+  color-scheme: dark;
+  --color-slate-50: #1a141c;
+  --color-slate-100: #241c26;
+  --color-slate-200: #3a2e3a;
+  --color-slate-300: #524454;
+  --color-slate-400: #a898a8;
+  --color-slate-500: #c4b4c2;
+  --color-slate-600: #ddd0da;
+  --color-slate-700: #efe4ec;
+  --color-slate-800: #f7eef4;
+  --color-slate-900: #fbf7f9;
+}
+
+html.dark body {
+  background: #140e16;
+  color: #f7eef4;
+}
+
+html.dark .scene-backdrop {
+  background:
+    radial-gradient(1200px 600px at -10% -20%, rgba(0, 116, 240, 0.16), transparent 55%),
+    radial-gradient(900px 500px at 110% 0%, rgba(5, 158, 23, 0.1), transparent 50%),
+    radial-gradient(800px 500px at 50% 120%, rgba(161, 73, 150, 0.22), transparent 55%),
+    #140e16;
+}
+
+html.dark .bg-white {
+  background-color: #1c141c;
+}
+
+html.dark .bg-white\/55 {
+  background-color: rgb(28 20 28 / 0.72);
+}
+
+html.dark .bg-white\/70,
+html.dark .bg-white\/80 {
+  background-color: rgb(28 20 28 / 0.9);
+}
+
+html.dark .bg-white\/90 {
+  background-color: #241824;
+}
+
+html.dark .border-white\/60,
+html.dark .border-white\/70,
+html.dark .border-white\/80 {
+  border-color: rgb(255 255 255 / 0.1);
+}
+
+html.dark .card {
+  background-color: rgb(28 20 28 / 0.92);
+  border-color: rgb(255 255 255 / 0.1);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.04) inset,
+    0 18px 40px -24px rgb(0 0 0 / 0.55);
+}
+
+html.dark .input {
+  background-color: #241824;
+  color: #f7eef4;
+}
+
+html.dark .btn-secondary {
+  background-color: rgb(28 20 28 / 0.9);
+  color: #efe4ec;
+  border-color: rgb(255 255 255 / 0.1);
+}
+
+html.dark .skeleton {
+  background: linear-gradient(90deg, #241c26 0%, #3a2e3a 45%, #2a2030 100%);
+  background-size: 220% 100%;
+}
+
+html.dark .table-row-anim:hover {
+  background: #2a2030;
+}
+
+html.dark .recharts-cartesian-axis-tick text,
+html.dark .recharts-legend-item-text {
+  fill: #ddd0da;
+}
+
+html.dark .recharts-legend-item-text {
+  color: #ddd0da !important;
+}
+
+html.dark .text-brand-600 {
+  color: #d4abcf;
+}
+
+html.dark .text-brand-700 {
+  color: #e2c7de;
+}
+
+html.dark .text-brand-800 {
+  color: #f3e4ef;
+}
+
+html.dark .bg-brand-50.text-brand-600,
+html.dark .bg-brand-50 .text-brand-600,
+html.dark .bg-brand-50.text-brand-700,
+html.dark .bg-brand-50 .text-brand-700,
+html.dark .bg-brand-50.text-brand-800,
+html.dark .bg-brand-50 .text-brand-800 {
+  color: #441f3f;
+}
+
+html.dark .hover\:text-brand-600:hover,
+html.dark .hover\:text-brand-700:hover {
+  color: #f6edf5;
+}
+
+.preview-light {
+  --color-slate-50: #fcfcfd;
+  --color-slate-100: #f7f7f6;
+  --color-slate-200: #e6e6e6;
+  --color-slate-400: #a4a4a4;
+  --color-slate-500: #7f7f7f;
+  --color-slate-600: #5b5b5b;
+  --color-slate-700: #494949;
+  --color-slate-800: #242424;
+  --color-slate-900: #121212;
+  color: #242424;
+}
+
+html.dark .preview-light .bg-white,
+html.dark .preview-light .bg-white\/95 {
+  background-color: #ffffff;
+}
+
+html.dark .preview-light .text-brand-600 {
+  color: #934289;
 }
 
 @media (prefers-reduced-motion: reduce) {

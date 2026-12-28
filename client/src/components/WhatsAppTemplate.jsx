@@ -8,7 +8,7 @@ export default function WhatsAppTemplate({ template, compact = false }) {
     const image = template?.headerType === "IMAGE" && /^https:\/\//i.test(media) && !imageFailed ? media : "";
 
     return (
-        <div className={compact ? "mx-auto w-full max-w-[280px]" : "mx-auto w-full max-w-[320px]"}>
+        <div className={compact ? "preview-light mx-auto w-full max-w-[280px]" : "preview-light mx-auto w-full max-w-[320px]"}>
             <div className="overflow-hidden rounded-[1.7rem] border border-slate-200/80 bg-white shadow-[0_18px_40px_-24px_rgba(68,31,63,0.45)]">
                 <div className="flex items-center gap-2.5 bg-gradient-to-r from-brand-700 to-brand-500 px-3 py-2.5 text-white">
                     <div className="grid h-8 w-8 place-items-center rounded-full bg-white/20 text-xs font-semibold">C</div>

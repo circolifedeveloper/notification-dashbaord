@@ -6,6 +6,7 @@ import Icon from "../components/Icon.jsx";
 import SceneBackdrop from "../components/SceneBackdrop.jsx";
 import RoleBadge from "../components/RoleBadge.jsx";
 import useIstClock from "../hooks/useIstClock.js";
+import { ThemeToggle } from "../context/ThemeContext.jsx";
 
 function NavItem({ to, icon, children, end, onClick }) {
     return (
@@ -50,8 +51,8 @@ export default function DashboardLayout() {
                     <Icon name="bell" className="h-5 w-5" />
                 </div>
                 <div>
-                    <p className="text-sm font-semibold text-white">Circolife</p>
-                    <p className="text-xs text-white/60">Notification Center</p>
+                    <p className="text-sm font-semibold text-white">Circo Cast</p>
+                    <p className="text-xs text-white/60">A Circolife product</p>
                 </div>
             </div>
             <nav className="flex-1 space-y-1 px-3">
@@ -69,6 +70,9 @@ export default function DashboardLayout() {
                 </NavItem>
                 <NavItem to="/whatsapp" icon="send" end onClick={close}>
                     WhatsApp
+                </NavItem>
+                <NavItem to="/email" icon="mail" end onClick={close}>
+                    Email
                 </NavItem>
                 <NavItem to="/rules" icon="bolt" end onClick={close}>
                     Automation rules
@@ -105,14 +109,16 @@ export default function DashboardLayout() {
 
             <div className="relative z-10 min-w-0 lg:pl-64">
                 <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b border-white/60 bg-white/55 px-3 backdrop-blur-xl sm:px-6">
-                    <button className="rounded-lg p-2 text-slate-600 hover:bg-white lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu">
+                    <button className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu">
                         <Icon name="menu" />
                     </button>
-                    <div className="hidden min-w-0 items-center gap-2 text-xs text-slate-500 lg:flex">
+                    <div className="hidden min-w-0 items-center gap-2 text-xs text-slate-500 md:flex">
                         <span className="live-dot" />
                         <span className="font-medium text-slate-700">{clock.time} IST</span>
-                        <span className="text-slate-400">{clock.date}</span>
+                        <span className="hidden text-slate-400 lg:inline">{clock.date}</span>
                     </div>
+                    <div className="flex min-w-0 items-center gap-2">
+                    <ThemeToggle />
                     <div className="flex min-w-0 items-center gap-2 rounded-2xl border border-white/80 bg-white/80 py-1 pr-2 pl-1 shadow-sm">
                         <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-600 text-xs font-semibold text-white">
                             {(user?.name || "U")
@@ -126,7 +132,10 @@ export default function DashboardLayout() {
                             <p className="truncate text-sm font-medium text-slate-900">{user?.name}</p>
                             <p className="truncate text-xs text-slate-500">{user?.email}</p>
                         </div>
-                        <RoleBadge role={user?.role} />
+                        <span className="hidden sm:inline-flex">
+                            <RoleBadge role={user?.role} />
+                        </span>
+                    </div>
                     </div>
                 </header>
                 <main className="mx-auto min-w-0 max-w-7xl p-3 sm:p-6">

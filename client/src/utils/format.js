@@ -14,6 +14,11 @@ export const STATUS_META = {
     SENT: { label: "Sent", badge: "bg-sky-50 text-sky-700 ring-sky-200", color: "#0074F0" },
     PAUSED: { label: "Paused", badge: "bg-amber-50 text-amber-700 ring-amber-200", color: "#F29C11" },
     STOPPED: { label: "Stopped", badge: "bg-slate-100 text-slate-700 ring-slate-300", color: "#494949" },
+    INPROGRESS: { label: "Active", badge: "bg-emerald-50 text-emerald-700 ring-emerald-200", color: "#41B208" },
+    SCHEDULED: { label: "Scheduled", badge: "bg-amber-50 text-amber-700 ring-amber-200", color: "#F29C11" },
+    SENDING: { label: "Sending", badge: "bg-indigo-50 text-indigo-700 ring-indigo-200", color: "#A14996" },
+    FAILED: { label: "Failed", badge: "bg-rose-50 text-rose-700 ring-rose-200", color: "#D90808" },
+    CANCELED: { label: "Canceled", badge: "bg-slate-100 text-slate-700 ring-slate-300", color: "#494949" },
 };
 
 export const AUDIENCE_LABELS = {

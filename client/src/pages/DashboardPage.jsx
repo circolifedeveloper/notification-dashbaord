@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { aisensyApi, broadcastApi } from "../api/endpoints.js";
+import { aisensyApi, broadcastApi, zohoApi } from "../api/endpoints.js";
 import { errorMessage } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import Icon from "../components/Icon.jsx";
@@ -15,6 +15,7 @@ import Spinner from "../components/Spinner.jsx";
 import MessageOutcome from "../components/MessageOutcome.jsx";
 import WhatsAppTemplate from "../components/WhatsAppTemplate.jsx";
 import { messageReach } from "../components/WhatsAppMetrics.jsx";
+import { emailReach } from "../components/EmailMetrics.jsx";
 import useIstClock from "../hooks/useIstClock.js";
 import { AUDIENCE_LABELS, STATUS_META, formatDate, formatDateTime, formatRelativeTime } from "../utils/format.js";
 
@@ -29,10 +30,22 @@ const CARDS = [
 ];
 
 const WA_FILTERS = [
+    { key: "SCHEDULED", label: "Scheduled", to: "/whatsapp?status=SCHEDULED" },
+    { key: "SENDING", label: "Sending", to: "/whatsapp?status=SENDING" },
     { key: "LIVE", label: "Active", to: "/whatsapp?status=LIVE" },
     { key: "SENT", label: "Sent", to: "/whatsapp?status=SENT" },
     { key: "PAUSED", label: "Paused", to: "/whatsapp?status=PAUSED" },
     { key: "STOPPED", label: "Stopped", to: "/whatsapp?status=STOPPED" },
+    { key: "FAILED", label: "Failed", to: "/whatsapp?status=FAILED" },
+];
+
+const EMAIL_FILTERS = [
+    { key: "SCHEDULED", label: "Scheduled", to: "/email?status=SCHEDULED" },
+    { key: "INPROGRESS", label: "Active", to: "/email?status=INPROGRESS" },
+    { key: "SENT", label: "Sent", to: "/email?status=SENT" },
+    { key: "PAUSED", label: "Paused", to: "/email?status=PAUSED" },
+    { key: "STOPPED", label: "Stopped", to: "/email?status=STOPPED" },
+    { key: "CANCELED", label: "Canceled", to: "/email?status=CANCELED" },
 ];
 
 function weekDelta(trend = []) {
@@ -67,6 +80,14 @@ const WA_BAR_ROWS = [
     { key: "failed", name: "Failed", fill: "#d90808" },
 ];
 
+const EMAIL_BAR_ROWS = [
+    { key: "sent", name: "Sent", fill: "#0074F0" },
+    { key: "delivered", name: "Delivered", fill: "#059e17" },
+    { key: "opened", name: "Opened", fill: "#A14996" },
+    { key: "clicked", name: "Clicked", fill: "#4F46E5" },
+    { key: "failed", name: "Failed", fill: "#d90808" },
+];
+
 function LatestCampaign({ campaign }) {
     const reach = messageReach(campaign);
     const rows = WA_BAR_ROWS.map((row) => ({ ...row, value: reach[row.key] }));
@@ -80,7 +101,9 @@ function LatestCampaign({ campaign }) {
                     <p className="mt-1 truncate text-xs text-slate-500">
                         {campaign.templateName || "WhatsApp template"}
                         <span className="text-slate-300"> · </span>
-                        {formatDateTime(campaign.aisensyCreatedAt)}
+                        {campaign.status === "SCHEDULED" && campaign.scheduledAt
+                            ? `Sends ${formatDateTime(campaign.scheduledAt)}`
+                            : formatDateTime(campaign.aisensyCreatedAt)}
                     </p>
                 </div>
                 <StatusBadge status={campaign.status} />
@@ -112,6 +135,52 @@ function LatestCampaign({ campaign }) {
     );
 }
 
+function LatestEmailCampaign({ campaign }) {
+    const reach = emailReach(campaign);
+    const rows = EMAIL_BAR_ROWS.map((row) => ({ ...row, value: reach[row.key] }));
+
+    return (
+        <div className="flex h-full flex-col p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                    <p className="text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase">Latest campaign</p>
+                    <p className="mt-1 line-clamp-2 text-lg font-semibold break-words text-slate-900">{campaign.name}</p>
+                    <p className="mt-1 truncate text-xs text-slate-500">
+                        {campaign.subject || "Email campaign"}
+                        <span className="text-slate-300"> · </span>
+                        {campaign.status === "SCHEDULED" && campaign.scheduledAt
+                            ? `Sends ${formatDateTime(campaign.scheduledAt)}`
+                            : formatDateTime(campaign.zohoCreatedAt)}
+                    </p>
+                </div>
+                <StatusBadge status={campaign.status} />
+            </div>
+            <div className="mt-4 flex items-center justify-between gap-3">
+                <p className="text-xs text-slate-500">Same scale for sent, delivered, opened, clicked, and failed.</p>
+                <p className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-brand-700">
+                    Open analytics
+                    <Icon name="chevronRight" className="h-4 w-4" />
+                </p>
+            </div>
+            <div className="mt-2 h-52">
+                <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={rows} layout="vertical" margin={{ left: 4, right: 12, top: 4, bottom: 0 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#E6E6E6" horizontal={false} />
+                        <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} domain={[0, "dataMax"]} />
+                        <YAxis type="category" dataKey="name" width={76} tick={{ fontSize: 12 }} />
+                        <Tooltip formatter={(value) => [Number(value).toLocaleString("en-IN"), "Emails"]} />
+                        <Bar dataKey="value" name="Emails" radius={[0, 6, 6, 0]} barSize={16}>
+                            {rows.map((row) => (
+                                <Cell key={row.name} fill={row.fill} />
+                            ))}
+                        </Bar>
+                    </BarChart>
+                </ResponsiveContainer>
+            </div>
+        </div>
+    );
+}
+
 function DashboardSkeleton() {
     return (
         <div className="space-y-6">
@@ -139,6 +208,9 @@ export default function DashboardPage() {
     const [latestCampaign, setLatestCampaign] = useState(null);
     const [latestReady, setLatestReady] = useState(false);
     const [refreshingWhatsApp, setRefreshingWhatsApp] = useState(false);
+    const [emailStats, setEmailStats] = useState(null);
+    const [latestEmail, setLatestEmail] = useState(null);
+    const [refreshingEmail, setRefreshingEmail] = useState(false);
     const [loading, setLoading] = useState(true);
 
     const loadBroadcasts = useCallback(async () => {
@@ -192,10 +264,45 @@ export default function DashboardPage() {
         }
     };
 
+    const loadEmail = useCallback(async () => {
+        const [emailStatsResult, emailListResult] = await Promise.allSettled([zohoApi.stats(), zohoApi.list({ limit: 1 })]);
+        if (emailStatsResult.status === "fulfilled") {
+            setEmailStats(emailStatsResult.value);
+        } else {
+            toast.error(errorMessage(emailStatsResult.reason, "Could not load email counts"));
+        }
+        const latest = emailListResult.status === "fulfilled" ? emailListResult.value.items?.[0] || null : null;
+        if (emailListResult.status === "fulfilled") {
+            setLatestEmail(latest);
+        } else if (emailStatsResult.status !== "rejected") {
+            toast.error(errorMessage(emailListResult.reason, "Could not load email campaigns"));
+        }
+        if (latest?.campaignId) {
+            try {
+                setLatestEmail(await zohoApi.get(latest.campaignId));
+            } catch {
+                // The list row is enough until the next refresh.
+            }
+        }
+    }, []);
+
+    const refreshEmail = async () => {
+        setRefreshingEmail(true);
+        try {
+            await zohoApi.sync();
+            toast.success("Email campaigns updated");
+            await loadEmail();
+        } catch (error) {
+            toast.error(errorMessage(error, "Could not refresh email campaigns"));
+        } finally {
+            setRefreshingEmail(false);
+        }
+    };
+
     useEffect(() => {
         let cancel = false;
         (async () => {
-            await Promise.all([loadBroadcasts(), loadWhatsApp()]);
+            await Promise.all([loadBroadcasts(), loadWhatsApp(), loadEmail()]);
             if (!cancel) setLoading(false);
         })();
         const timer = setInterval(loadBroadcasts, 30000);
@@ -203,7 +310,7 @@ export default function DashboardPage() {
             cancel = true;
             clearInterval(timer);
         };
-    }, [loadBroadcasts, loadWhatsApp]);
+    }, [loadBroadcasts, loadWhatsApp, loadEmail]);
 
     if (loading) return <DashboardSkeleton />;
 
@@ -218,6 +325,8 @@ export default function DashboardPage() {
     const delta = weekDelta(stats?.trend);
     const waCounts = { total: waStats?.total || 0, ...(waStats?.counts || {}) };
     const waUnconfigured = waStats && !waStats.configured && !waStats.total;
+    const emailCounts = { total: emailStats?.total || 0, ...(emailStats?.counts || {}) };
+    const emailUnconfigured = emailStats && !emailStats.configured && !emailStats.total;
     const attention = [
         { label: "Waiting for approval", value: counts.pending || 0, to: isSuperAdmin ? "/approvals" : "/broadcasts?status=pending", tone: "text-amber-700" },
         { label: "Failed sends", value: counts.failed || 0, to: "/broadcasts?status=failed", tone: "text-rose-600" },
@@ -231,7 +340,7 @@ export default function DashboardPage() {
                     <h1 className="page-title">
                         {clock.greeting}, {user?.name?.split(" ")[0]}
                     </h1>
-                    <p className="page-sub">Broadcast counts refresh every 30 seconds. WhatsApp updates when you refresh it.</p>
+                    <p className="page-sub">Broadcast counts refresh every 30 seconds. WhatsApp and email update when you refresh them.</p>
                 </div>
                 <div className="flex flex-col gap-2 sm:flex-row">
                     {isSuperAdmin && counts.pending > 0 && (
@@ -260,7 +369,7 @@ export default function DashboardPage() {
 
             <section className="space-y-4">
                 <div className="card overflow-hidden">
-                    <div className="flex flex-col gap-3 bg-gradient-to-r from-mint-10 via-white to-brand-50 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+                    <div className="flex flex-col gap-3 bg-gradient-to-r from-mint-10 via-white to-brand-50 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 dark:from-[#1a2420] dark:via-[#1c141c] dark:to-[#2c1a2a]">
                         <div className="flex min-w-0 items-center gap-3">
                             <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#25D366] text-white shadow-[0_10px_18px_-10px_rgba(37,211,102,0.9)]">
                                 <Icon name="send" className="h-5 w-5" />
@@ -284,7 +393,7 @@ export default function DashboardPage() {
                             </Link>
                         </div>
                     </div>
-                    <div className="grid grid-cols-2 divide-x divide-y divide-slate-100 border-t border-slate-100 sm:grid-cols-4 sm:divide-y-0">
+                    <div className="grid grid-cols-2 divide-x divide-y divide-slate-100 border-t border-slate-100 sm:grid-cols-4 lg:grid-cols-7 sm:divide-y-0">
                         {WA_FILTERS.map((filter) => {
                             const value = waCounts[filter.key] || 0;
                             return (
@@ -308,7 +417,9 @@ export default function DashboardPage() {
                             <LatestCampaign campaign={latestCampaign} />
                         </Link>
                         <Link to={`/whatsapp/${latestCampaign.campaignId}`} className="card block bg-[#f6f1ea] px-4 py-5 transition hover:bg-[#f3ebe3]">
-                            <p className="mb-3 text-center text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase">Message sent</p>
+                            <p className="mb-3 text-center text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase">
+                                {latestCampaign.status === "SCHEDULED" ? "Scheduled message" : "Message sent"}
+                            </p>
                             {latestReady ? (
                                 <WhatsAppTemplate template={latestCampaign.template} compact />
                             ) : (
@@ -318,6 +429,73 @@ export default function DashboardPage() {
                     </div>
                 ) : (
                     <p className="card px-5 py-10 text-center text-sm text-slate-500">No broadcast campaigns stored yet. Refresh to pull them from AiSensy.</p>
+                )}
+            </section>
+
+            <section className="space-y-4">
+                <div className="card overflow-hidden">
+                    <div className="flex flex-col gap-3 bg-gradient-to-r from-sky-50 via-white to-brand-50 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 dark:from-[#1a242c] dark:via-[#1c141c] dark:to-[#2c1a2a]">
+                        <div className="flex min-w-0 items-center gap-3">
+                            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-sky-600 text-white shadow-[0_10px_18px_-10px_rgba(2,132,199,0.9)]">
+                                <Icon name="mail" className="h-5 w-5" />
+                            </div>
+                            <div className="min-w-0">
+                                <h2 className="text-sm font-semibold text-slate-900">Email campaigns</h2>
+                                <p className="text-xs text-slate-500">
+                                    {emailStats?.syncedAt ? `Updated ${formatRelativeTime(emailStats.syncedAt)}` : "Not refreshed yet"}
+                                    <span className="text-slate-400"> · Zoho runs only when you refresh</span>
+                                </p>
+                            </div>
+                        </div>
+                        <div className="flex flex-col gap-2 sm:flex-row">
+                            <button className="btn-secondary" type="button" onClick={refreshEmail} disabled={refreshingEmail || emailUnconfigured}>
+                                {refreshingEmail ? <Spinner className="h-4 w-4" /> : <Icon name="refresh" className="h-4 w-4" />}
+                                {refreshingEmail ? "Refreshing…" : "Refresh from Zoho"}
+                            </button>
+                            <Link to="/email" className="btn-primary">
+                                View all {emailCounts.total}
+                                <Icon name="chevronRight" className="h-4 w-4" />
+                            </Link>
+                        </div>
+                    </div>
+                    <div className="grid grid-cols-2 divide-x divide-y divide-slate-100 border-t border-slate-100 sm:grid-cols-3 lg:grid-cols-6 sm:divide-y-0">
+                        {EMAIL_FILTERS.map((filter) => {
+                            const value = emailCounts[filter.key] || 0;
+                            return (
+                                <Link key={filter.key} to={filter.to} className="px-4 py-3 transition hover:bg-brand-50">
+                                    <p className={`text-lg font-semibold ${value ? "text-slate-900" : "text-slate-300"}`}>
+                                        <CountUp value={value} />
+                                    </p>
+                                    <p className="text-[11px] font-medium text-slate-500">{filter.label}</p>
+                                </Link>
+                            );
+                        })}
+                    </div>
+                </div>
+                {emailUnconfigured ? (
+                    <p className="card px-5 py-8 text-sm text-slate-600">Email is not configured on the server yet.</p>
+                ) : !emailStats && !latestEmail ? (
+                    <p className="card px-5 py-8 text-sm text-slate-600">Could not load email campaigns.</p>
+                ) : latestEmail ? (
+                    <div className="grid items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+                        <Link to={`/email/${latestEmail.campaignId}`} className="card flex h-full min-h-0 flex-col transition hover:bg-brand-50/40">
+                            <LatestEmailCampaign campaign={latestEmail} />
+                        </Link>
+                        <Link to={`/email/${latestEmail.campaignId}`} className="card block bg-[#f4f7fb] px-4 py-5 transition hover:bg-[#eaf0f7]">
+                            <p className="mb-3 text-center text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase">
+                                {latestEmail.status === "SCHEDULED" ? "Scheduled email" : "Email sent"}
+                            </p>
+                            <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-100">
+                                <p className="text-[11px] font-medium tracking-wide text-slate-400 uppercase">Subject</p>
+                                <p className="mt-1 text-sm font-semibold break-words text-slate-900">{latestEmail.subject || latestEmail.name}</p>
+                                <p className="mt-3 text-xs text-slate-500">
+                                    {Number(latestEmail.delivered || 0).toLocaleString("en-IN")} delivered · {Number(latestEmail.failed || 0).toLocaleString("en-IN")} failed
+                                </p>
+                            </div>
+                        </Link>
+                    </div>
+                ) : (
+                    <p className="card px-5 py-10 text-center text-sm text-slate-500">No email campaigns stored yet. Refresh to pull them from Zoho.</p>
                 )}
             </section>
 

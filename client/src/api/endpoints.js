@@ -40,6 +40,13 @@ export const aisensyApi = {
     sync: () => api.post("/aisensy/sync", {}, { timeout: 120000 }).then(data),
 };
 
+export const zohoApi = {
+    stats: () => api.get("/zoho/stats").then(data),
+    list: (params) => api.get("/zoho", { params }).then(data),
+    get: (campaignId) => api.get(`/zoho/${campaignId}`).then(data),
+    sync: () => api.post("/zoho/sync", {}, { timeout: 120000 }).then(data),
+};
+
 export const calendarApi = {
     month: (month) => api.get("/calendar", { params: { month } }).then(data),
 };

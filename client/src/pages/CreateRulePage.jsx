@@ -351,7 +351,7 @@ export default function CreateRulePage() {
                         />
                     </Section>
 
-                    <Section title="Throttle" description="Hints for the other repo so a noisy rule cannot flood broadcasts.">
+                    <Section title="Throttle" description="Each rule sends one site-wide message, not one per AC. A customer gets at most 4 automation messages in a day.">
                         <div className="grid gap-4 sm:grid-cols-2">
                             <div>
                                 <label className="label" htmlFor="cooldownMinutes">
@@ -375,7 +375,7 @@ export default function CreateRulePage() {
                         </div>
                     </Section>
 
-                    <Section title="Message template" description="Copied onto each broadcast the rule consumer creates and sends.">
+                    <Section title="Message template" description="Keep the phone message free of figures. Use a short inviting title, an emoji, and a tap prompt. The numbers stay inside the app.">
                         <div className="space-y-4">
                             <div>
                                 <label className="label" htmlFor="title">

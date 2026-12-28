@@ -14,6 +14,7 @@ const FILTERS = [
     { id: "scheduled", label: "Scheduled" },
     { id: "sent", label: "Sent" },
     { id: "whatsapp", label: "WhatsApp" },
+    { id: "email", label: "Email" },
 ];
 
 function istToday() {
@@ -59,6 +60,7 @@ function formatTime(value) {
 function matchesFilter(event, filter) {
     if (filter === "all") return true;
     if (filter === "whatsapp") return event.source === "whatsapp";
+    if (filter === "email") return event.source === "email";
     if (filter === "scheduled") return event.state === "scheduled";
     if (filter === "sent") return event.state === "executed" && event.status !== "failed";
     return true;
@@ -66,6 +68,7 @@ function matchesFilter(event, filter) {
 
 function eventKind(event) {
     if (event.source === "whatsapp") return { label: "WhatsApp", dot: "bg-[#25D366]", bar: "bg-[#25D366]", chip: "bg-[#e7f8ee] text-[#067647]" };
+    if (event.source === "email") return { label: "Email", dot: "bg-sky-600", bar: "bg-sky-600", chip: "bg-sky-50 text-sky-800" };
     if (event.source === "rule") return { label: "Automation rule", dot: "bg-brand-500", bar: "bg-brand-500", chip: "bg-brand-50 text-brand-800" };
     if (event.status === "failed") return { label: "Failed", dot: "bg-rose-500", bar: "bg-rose-500", chip: "bg-rose-50 text-rose-700" };
     if (event.state === "scheduled") return { label: "Scheduled", dot: "bg-amber-500", bar: "bg-amber-500", chip: "bg-amber-50 text-amber-800" };
@@ -152,6 +155,7 @@ export default function CalendarPage() {
             sent: events.filter((event) => event.state === "executed" && event.source === "broadcast" && event.status !== "failed").length,
             failed: events.filter((event) => event.status === "failed" && event.source === "broadcast").length,
             whatsapp: events.filter((event) => event.source === "whatsapp").length,
+            email: events.filter((event) => event.source === "email").length,
         }),
         [events]
     );
@@ -205,14 +209,16 @@ export default function CalendarPage() {
                                 <Icon name="chevronRight" className="h-4 w-4" />
                             </button>
                         </div>
-                        <div className="flex gap-1 rounded-xl bg-slate-100 p-1">
+                        <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1">
                             {FILTERS.map((item) => (
                                 <button
                                     key={item.id}
                                     type="button"
                                     onClick={() => setFilter(item.id)}
                                     className={`cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-medium ${
-                                        filter === item.id ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
+                                        filter === item.id
+                                            ? "bg-white text-slate-900 shadow-sm dark:bg-[#f6edf5] dark:text-[#441f3f]"
+                                            : "text-slate-500 hover:text-slate-800"
                                     }`}
                                 >
                                     {item.label}
@@ -221,11 +227,12 @@ export default function CalendarPage() {
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2 border-b border-slate-100 px-4 py-3 sm:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-2 border-b border-slate-100 px-4 py-3 sm:grid-cols-5">
                         <Stat label="Scheduled" value={totals.scheduled} dot="bg-amber-500" />
                         <Stat label="Sent" value={totals.sent} dot="bg-emerald-600" />
                         <Stat label="Failed" value={totals.failed} dot="bg-rose-500" />
                         <Stat label="WhatsApp" value={totals.whatsapp} dot="bg-[#25D366]" />
+                        <Stat label="Email" value={totals.email} dot="bg-sky-600" />
                     </div>
 
                     {loading ? (
@@ -320,14 +327,14 @@ export default function CalendarPage() {
                     ) : (
                         <div className="mt-6 rounded-2xl bg-slate-50 px-4 py-8 text-center">
                             <p className="text-sm font-medium text-slate-700">A clear day</p>
-                            <p className="mt-1 text-xs text-slate-500">Scheduled broadcasts, sent ones, and WhatsApp campaigns show up here when you pick their date.</p>
+                            <p className="mt-1 text-xs text-slate-500">Scheduled broadcasts, sent ones, WhatsApp campaigns, and email campaigns show up here when you pick their date.</p>
                         </div>
                     )}
                 </aside>
             </div>
 
             <section className="card overflow-hidden">
-                <div className="flex flex-col gap-3 border-b border-slate-100 bg-gradient-to-r from-brand-50 via-white to-mint-10 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+                <div className="flex flex-col gap-3 border-b border-slate-100 bg-gradient-to-r from-brand-50 via-white to-mint-10 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 dark:from-[#2c1a2a] dark:via-[#1c141c] dark:to-[#1a2420]">
                     <div>
                         <h2 className="text-sm font-semibold text-slate-900">Weekly report</h2>
                         <p className="text-xs text-slate-500">{report?.label || "This week"} · goes out every Monday at 9:00 IST</p>
@@ -351,7 +358,7 @@ export default function CalendarPage() {
                         <div className="skeleton h-40" />
                     </div>
                 ) : (
-                    <div className="grid gap-px bg-slate-100 lg:grid-cols-2">
+                    <div className="grid gap-px bg-slate-100 lg:grid-cols-3">
                         <ReportPanel
                             title="App broadcasts"
                             tone="text-brand-800"
@@ -384,6 +391,22 @@ export default function CalendarPage() {
                             items={(report.whatsapp.items || []).slice(0, 5).map((item) => ({
                                 ...item,
                                 href: `/whatsapp/${item.id}`,
+                                hint: `${Number(item.delivered || 0).toLocaleString("en-IN")} delivered · ${Number(item.failed || 0).toLocaleString("en-IN")} failed`,
+                            }))}
+                        />
+                        <ReportPanel
+                            title="Email"
+                            tone="text-sky-800"
+                            stats={[
+                                ["Campaigns", report.email?.campaigns],
+                                ["Sent", report.email?.sent],
+                                ["Delivered", report.email?.delivered],
+                                ["Failed", report.email?.failed],
+                            ]}
+                            note={`Opened ${Number(report.email?.opened || 0).toLocaleString("en-IN")}`}
+                            items={(report.email?.items || []).slice(0, 5).map((item) => ({
+                                ...item,
+                                href: `/email/${item.id}`,
                                 hint: `${Number(item.delivered || 0).toLocaleString("en-IN")} delivered · ${Number(item.failed || 0).toLocaleString("en-IN")} failed`,
                             }))}
                         />
