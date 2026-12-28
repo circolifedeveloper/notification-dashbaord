@@ -14,6 +14,25 @@ function isFiveMinuteSchedulerRule(rule) {
     return (rule.conditions?.all || []).some((clause) => clause.field === "scheduler.startsWithinMinutes");
 }
 
+function rulePriority(rule) {
+    const fields = (rule.conditions?.all || []).map((clause) => clause.field);
+    if (fields.includes("analytics.hasYesterdayData")) return 1;
+    if (fields.includes("analytics.highConsumption")) return 2;
+    if (
+        fields.includes("analytics.hasWeekData") ||
+        fields.includes("analytics.weekPattern") ||
+        fields.includes("analytics.lowConsumption") ||
+        fields.includes("analytics.idleUnits") ||
+        fields.includes("analytics.peakWindow") ||
+        fields.includes("analytics.nightCooling") ||
+        fields.includes("analytics.setTemp")
+    ) {
+        return 3;
+    }
+    if (fields.includes("scheduler.startsWithinMinutes")) return 4;
+    return 5;
+}
+
 function intervalMs(rule) {
     if (isFiveMinuteSchedulerRule(rule)) return 60 * 1000;
     const minutes = rule.trigger?.intervalMinutes || 60;
@@ -103,6 +122,8 @@ export async function enqueueDueRules() {
     })
         .sort({ nextRunAt: 1 })
         .limit(20);
+
+    due.sort((left, right) => rulePriority(left) - rulePriority(right) || new Date(left.nextRunAt) - new Date(right.nextRunAt));
 
     for (const rule of due) {
         await enqueueRuleJob(rule, { reason: "schedule" }).catch((error) =>

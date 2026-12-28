@@ -12,6 +12,7 @@ import audienceRoutes from "./routes/audienceRoutes.js";
 import broadcastRoutes from "./routes/broadcastRoutes.js";
 import ruleRoutes from "./routes/ruleRoutes.js";
 import aisensyRoutes from "./routes/aisensyRoutes.js";
+import zohoCampaignRoutes from "./routes/zohoCampaignRoutes.js";
 import calendarRoutes from "./routes/calendarRoutes.js";
 import reportRoutes from "./routes/reportRoutes.js";
 
@@ -43,6 +44,7 @@ app.use("/api/audience", audienceRoutes);
 app.use("/api/broadcasts", broadcastRoutes);
 app.use("/api/rules", ruleRoutes);
 app.use("/api/aisensy", aisensyRoutes);
+app.use("/api/zoho", zohoCampaignRoutes);
 app.use("/api/calendar", calendarRoutes);
 app.use("/api/reports", reportRoutes);
 

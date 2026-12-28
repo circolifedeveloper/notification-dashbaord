@@ -41,6 +41,16 @@ const env = {
         projectId: process.env.AISENSY_PROJECT_ID || "",
         apiPwd: process.env.AISENSY_PROJECT_API_PWD || "",
     },
+    /** Zoho Campaigns OAuth. SMTP mailer credentials cannot read campaign reports. */
+    zohoCampaigns: {
+        clientId: process.env.ZOHO_CAMPAIGNS_CLIENT_ID || "",
+        clientSecret: process.env.ZOHO_CAMPAIGNS_CLIENT_SECRET || "",
+        refreshToken: process.env.ZOHO_CAMPAIGNS_REFRESH_TOKEN || "",
+        accountsUrl: (process.env.ZOHO_CAMPAIGNS_ACCOUNTS_URL || "https://accounts.zoho.in").replace(/\/$/, ""),
+        apiBase: (process.env.ZOHO_CAMPAIGNS_API_BASE || "https://campaigns.zoho.in/api/v1.1").replace(/\/$/, ""),
+        /** Only campaigns created by this Zoho user id (`zuid`) are stored and shown. */
+        ownerZuid: String(process.env.ZOHO_CAMPAIGNS_OWNER_ZUID || "60046507314").trim(),
+    },
 };
 
 function buildRabbitUrl() {

@@ -11,7 +11,8 @@ const FAILURE_PAGE_SIZE = 100;
 const MAX_FAILURE_PAGES = 20;
 const REQUEST_TIMEOUT_MS = 20000;
 
-const STATUS_KEYS = ["LIVE", "SENT", "PAUSED", "STOPPED"];
+const STATUS_KEYS = ["SCHEDULED", "SENDING", "LIVE", "SENT", "PAUSED", "STOPPED", "FAILED"];
+const ANALYTICS_STATUSES = new Set(["SENDING", "LIVE", "SENT", "PAUSED", "STOPPED", "FAILED"]);
 
 const COUNT_KEYS = {
     sent: ["sentChatCount", "sent", "sent_count", "sentCount", "sent_chat_count"],
@@ -46,7 +47,12 @@ function num(...values) {
 
 function toDate(value) {
     if (value == null || value === "") return null;
-    const ms = typeof value === "number" && value < 1e12 ? value * 1000 : value;
+    if (typeof value === "string" && /^\d+$/.test(value.trim())) value = Number(value.trim());
+    if (typeof value === "string") {
+        const parsed = new Date(value);
+        return Number.isNaN(parsed.getTime()) ? null : parsed;
+    }
+    const ms = typeof value === "number" && value > 0 && value < 1e12 ? value * 1000 : value;
     const date = new Date(ms);
     return Number.isNaN(date.getTime()) ? null : date;
 }
@@ -130,6 +136,16 @@ export function normalizeCampaign(raw) {
         templateName: templateNameOf(raw).slice(0, 200),
         template: templateSnapshot(raw),
         aisensyCreatedAt: toDate(raw.created_at ?? raw.createdAt ?? raw.created_on),
+        scheduledAt: toDate(
+            raw.scheduled_at ??
+                raw.scheduledAt ??
+                raw.schedule_time ??
+                raw.scheduleTime ??
+                raw.scheduled_time ??
+                raw.scheduledTime ??
+                raw.send_at ??
+                raw.sendAt
+        ),
     };
 }
 
@@ -353,16 +369,18 @@ export async function syncAisensyBroadcasts() {
         await mapPool(campaigns, ANALYTICS_CONCURRENCY, async (campaign) => {
             let counts = null;
             let failures = null;
-            try {
-                counts = await analyticsFor(campaign.campaignId);
-            } catch (error) {
-                analyticsFailed += 1;
-                console.error(`[AiSensy] Analytics failed for ${campaign.campaignId}:`, error.message);
-            }
-            try {
-                failures = await failureReasons(campaign.campaignId);
-            } catch (error) {
-                console.error(`[AiSensy] Failure reasons failed for ${campaign.campaignId}:`, error.message);
+            if (ANALYTICS_STATUSES.has(campaign.status)) {
+                try {
+                    counts = await analyticsFor(campaign.campaignId);
+                } catch (error) {
+                    analyticsFailed += 1;
+                    console.error(`[AiSensy] Analytics failed for ${campaign.campaignId}:`, error.message);
+                }
+                try {
+                    failures = await failureReasons(campaign.campaignId);
+                } catch (error) {
+                    console.error(`[AiSensy] Failure reasons failed for ${campaign.campaignId}:`, error.message);
+                }
             }
             await upsertCampaign(campaign, counts, failures);
             stored += 1;
@@ -412,7 +430,7 @@ export async function getAisensyStats() {
     };
 }
 
-const LIST_FIELDS = "campaignId name type status audienceSize submitted sent delivered read failed templateName aisensyCreatedAt syncedAt";
+const LIST_FIELDS = "campaignId name type status audienceSize submitted sent delivered read failed templateName aisensyCreatedAt scheduledAt syncedAt";
 
 export async function listAisensyCampaigns(query) {
     const { page, limit, skip } = parsePagination(query, { defaultLimit: 20, maxLimit: 50 });

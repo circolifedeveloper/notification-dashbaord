@@ -61,6 +61,7 @@ const aisensyDataSchema = new mongoose.Schema(
         daily: { type: [dailySchema], default: [] },
         failures: { type: [failureSchema], default: [] },
         aisensyCreatedAt: { type: Date },
+        scheduledAt: { type: Date },
         syncedAt: { type: Date, required: true },
     },
     { timestamps: true, collection: "aisensydata" }

@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Broadcast from "../models/Broadcast.js";
 import AisensyData from "../models/AisensyData.js";
+import ZohoCampaign from "../models/ZohoCampaign.js";
 import DashboardUser from "../models/DashboardUser.js";
 import env from "../config/env.js";
 import { BROADCAST_STATUS } from "../constants.js";
@@ -27,7 +28,7 @@ export async function buildWeeklyReport(weekInput) {
     if (!from) throw badRequest("Choose a valid week");
     const to = addDays(from, 7);
 
-    const [created, sentTotals, failedCount, scheduledCount, sentRows, failedRows, scheduledRows, whatsappTotals, campaigns] = await Promise.all([
+    const [created, sentTotals, failedCount, scheduledCount, sentRows, failedRows, scheduledRows, whatsappTotals, campaigns, emailTotals, emailCampaigns] = await Promise.all([
         Broadcast.countDocuments({ createdAt: { $gte: from, $lt: to } }),
         Broadcast.aggregate([
             { $match: { sentAt: { $gte: from, $lt: to } } },
@@ -72,10 +73,38 @@ export async function buildWeeklyReport(weekInput) {
             .sort({ failed: -1, aisensyCreatedAt: -1 })
             .limit(20)
             .lean(),
+        ZohoCampaign.aggregate([
+            {
+                $match: {
+                    zuid: env.zohoCampaigns.ownerZuid,
+                    $or: [{ zohoCreatedAt: { $gte: from, $lt: to } }, { sentAt: { $gte: from, $lt: to } }],
+                },
+            },
+            {
+                $group: {
+                    _id: null,
+                    campaigns: { $sum: 1 },
+                    sent: { $sum: "$sent" },
+                    delivered: { $sum: "$delivered" },
+                    opened: { $sum: "$opened" },
+                    clicked: { $sum: "$clicked" },
+                    failed: { $sum: "$failed" },
+                },
+            },
+        ]),
+        ZohoCampaign.find({
+            zuid: env.zohoCampaigns.ownerZuid,
+            $or: [{ zohoCreatedAt: { $gte: from, $lt: to } }, { sentAt: { $gte: from, $lt: to } }],
+        })
+            .select("campaignId name subject status audienceSize sent delivered opened clicked failed failures zohoCreatedAt sentAt")
+            .sort({ failed: -1, zohoCreatedAt: -1 })
+            .limit(20)
+            .lean(),
     ]);
 
     const sent = sentTotals[0] || {};
     const whatsapp = whatsappTotals[0] || {};
+    const email = emailTotals[0] || {};
 
     return {
         weekStart: istDayKey(from),
@@ -128,6 +157,35 @@ export async function buildWeeklyReport(weekInput) {
                 templateName: row.templateName || row.template?.name || "",
                 templateBody: row.template?.body || "",
                 templateFooter: row.template?.footer || "",
+                failures: [...(row.failures || [])]
+                    .sort((a, b) => (b.count || 0) - (a.count || 0))
+                    .slice(0, 3)
+                    .map((failure) => ({
+                        code: failure.code || "",
+                        reason: failure.reason || "Unknown failure",
+                        count: failure.count || 0,
+                    })),
+            })),
+        },
+        email: {
+            campaigns: email.campaigns || 0,
+            sent: email.sent || 0,
+            delivered: email.delivered || 0,
+            opened: email.opened || 0,
+            clicked: email.clicked || 0,
+            failed: email.failed || 0,
+            items: emailCampaigns.map((row) => ({
+                id: row.campaignId,
+                title: row.name,
+                at: (row.sentAt || row.zohoCreatedAt) ? new Date(row.sentAt || row.zohoCreatedAt).toISOString() : null,
+                status: row.status,
+                audienceSize: row.audienceSize || 0,
+                sent: row.sent || 0,
+                delivered: row.delivered || 0,
+                opened: row.opened || 0,
+                clicked: row.clicked || 0,
+                failed: row.failed || 0,
+                subject: row.subject || "",
                 failures: [...(row.failures || [])]
                     .sort((a, b) => (b.count || 0) - (a.count || 0))
                     .slice(0, 3)

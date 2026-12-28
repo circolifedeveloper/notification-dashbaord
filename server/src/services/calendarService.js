@@ -1,6 +1,8 @@
 import Broadcast from "../models/Broadcast.js";
 import NotificationRule from "../models/NotificationRule.js";
 import AisensyData from "../models/AisensyData.js";
+import ZohoCampaign from "../models/ZohoCampaign.js";
+import env from "../config/env.js";
 import { BROADCAST_STATUS, RULE_STATUS } from "../constants.js";
 import { badRequest } from "../utils/httpError.js";
 import { istDayKey, monthRange, parseMonth } from "../utils/ist.js";
@@ -18,7 +20,7 @@ export async function monthEvents(monthQuery) {
     if (!parsed) throw badRequest("Choose a valid month");
     const { from, to } = monthRange(parsed.year, parsed.month);
 
-    const [broadcasts, rules, campaigns] = await Promise.all([
+    const [broadcasts, rules, campaigns, emails] = await Promise.all([
         Broadcast.find({
             $or: [
                 { sentAt: { $gte: from, $lt: to } },
@@ -39,9 +41,26 @@ export async function monthEvents(monthQuery) {
             .sort({ nextRunAt: 1 })
             .limit(200)
             .lean(),
-        AisensyData.find({ aisensyCreatedAt: { $gte: from, $lt: to } })
-            .select("campaignId name status sent delivered read failed aisensyCreatedAt")
-            .sort({ aisensyCreatedAt: 1 })
+        AisensyData.find({
+            $or: [
+                { aisensyCreatedAt: { $gte: from, $lt: to } },
+                { status: "SCHEDULED", scheduledAt: { $gte: from, $lt: to } },
+            ],
+        })
+            .select("campaignId name status sent delivered read failed aisensyCreatedAt scheduledAt")
+            .sort({ scheduledAt: 1, aisensyCreatedAt: 1 })
+            .limit(500)
+            .lean(),
+        ZohoCampaign.find({
+            zuid: env.zohoCampaigns.ownerZuid,
+            $or: [
+                { zohoCreatedAt: { $gte: from, $lt: to } },
+                { sentAt: { $gte: from, $lt: to } },
+                { status: "SCHEDULED", scheduledAt: { $gte: from, $lt: to } },
+            ],
+        })
+            .select("campaignId name status sent delivered opened failed zohoCreatedAt scheduledAt sentAt")
+            .sort({ scheduledAt: 1, zohoCreatedAt: 1 })
             .limit(500)
             .lean(),
     ]);
@@ -91,15 +110,37 @@ export async function monthEvents(monthQuery) {
     }
 
     for (const campaign of campaigns) {
+        const scheduled = campaign.status === "SCHEDULED" && campaign.scheduledAt;
+        const at = scheduled ? campaign.scheduledAt : campaign.aisensyCreatedAt;
+        if (!at || !inRange(at, from, to)) continue;
         events.push({
             id: campaign.campaignId,
             source: "whatsapp",
-            state: "executed",
+            state: scheduled ? "scheduled" : "executed",
             status: campaign.status,
             title: campaign.name,
-            at: new Date(campaign.aisensyCreatedAt).toISOString(),
-            day: istDayKey(campaign.aisensyCreatedAt),
+            at: new Date(at).toISOString(),
+            day: istDayKey(at),
             href: `/whatsapp/${campaign.campaignId}`,
+            sent: campaign.sent || 0,
+            delivered: campaign.delivered || 0,
+            failed: campaign.failed || 0,
+        });
+    }
+
+    for (const campaign of emails) {
+        const scheduled = campaign.status === "SCHEDULED" && campaign.scheduledAt;
+        const at = scheduled ? campaign.scheduledAt : campaign.sentAt || campaign.zohoCreatedAt;
+        if (!at || !inRange(at, from, to)) continue;
+        events.push({
+            id: campaign.campaignId,
+            source: "email",
+            state: scheduled ? "scheduled" : "executed",
+            status: campaign.status,
+            title: campaign.name,
+            at: new Date(at).toISOString(),
+            day: istDayKey(at),
+            href: `/email/${campaign.campaignId}`,
             sent: campaign.sent || 0,
             delivered: campaign.delivered || 0,
             failed: campaign.failed || 0,

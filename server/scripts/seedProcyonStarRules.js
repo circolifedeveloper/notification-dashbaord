@@ -1,7 +1,7 @@
 /**
  * Seed Procyon Star AC / analytics / scheduler / device rules (pending until Super Admin approves).
  * Usage: node scripts/seedProcyonStarRules.js
- * Safe to re-run: existing names are skipped.
+ * Re-run updates templates and conditions. Existing status is kept.
  */
 import mongoose from "mongoose";
 import { connectDb } from "../src/config/db.js";
@@ -28,14 +28,14 @@ const RULES = [
                 { field: "scheduler.startsWithinMinutes", op: "lte", value: 5 },
             ],
         },
-        throttle: { cooldownMinutes: 5, maxBroadcastsPerDay: 24 },
+        throttle: { cooldownMinutes: 60, maxBroadcastsPerDay: 1 },
         template: {
-            title: "AC will start in 5 minutes",
-            body: "A scheduled AC at Procyon Star is about to turn on. Open Devices if you need to change it.",
+            title: "❄️ Cooling starts soon",
+            body: "Your ACs will turn on shortly. Tap if you want to change today's start.",
             category: "Info",
             subCategory: "Reminder",
-            screen: "devices",
-            content: [{ type: "button", label: "Open devices", screen: "devices" }],
+            screen: "schedule",
+            content: [{ type: "button", label: "Check schedule", screen: "schedule" }],
         },
     },
     {
@@ -49,14 +49,14 @@ const RULES = [
                 { field: "scheduler.startsWithinMinutes", op: "lte", value: 5 },
             ],
         },
-        throttle: { cooldownMinutes: 5, maxBroadcastsPerDay: 24 },
+        throttle: { cooldownMinutes: 60, maxBroadcastsPerDay: 1 },
         template: {
-            title: "AC will turn off in 5 minutes",
-            body: "A scheduled AC at Procyon Star is about to turn off. Open Devices if you still need cooling.",
+            title: "🌙 Cooling ends soon",
+            body: "Your ACs will turn off shortly. Tap if you still need them running.",
             category: "Info",
             subCategory: "Reminder",
-            screen: "devices",
-            content: [{ type: "button", label: "Open devices", screen: "devices" }],
+            screen: "schedule",
+            content: [{ type: "button", label: "Check schedule", screen: "schedule" }],
         },
     },
     {
@@ -70,37 +70,37 @@ const RULES = [
                 { field: "scheduler.startsWithinMinutes", op: "lte", value: 5 },
             ],
         },
-        throttle: { cooldownMinutes: 5, maxBroadcastsPerDay: 12 },
+        throttle: { cooldownMinutes: 60, maxBroadcastsPerDay: 1 },
         template: {
-            title: "Self-clean starts in 5 minutes",
-            body: "An AC self-clean cycle at Procyon Star is about to run. Units may pause cooling during the cycle.",
+            title: "✨ Self-clean starts soon",
+            body: "A clean cycle is about to begin. Cooling may pause for a little while. Tap to see your ACs.",
             category: "Info",
             subCategory: "Reminder",
             screen: "devices",
-            content: [{ type: "button", label: "Open devices", screen: "devices" }],
+            content: [{ type: "button", label: "See my ACs", screen: "devices" }],
         },
     },
     {
         name: "Procyon Star · High AC consumption",
-        description: "Alert when today's AC energy is well above the recent daily average.",
+        description: "Alert when yesterday's AC energy is well above the recent daily average.",
         trigger: { kind: "schedule", intervalMinutes: 60, timezone: "Asia/Kolkata" },
         conditions: {
             version: 1,
             all: [{ field: "analytics.highConsumption", op: "eq", value: true }],
         },
-        throttle: { cooldownMinutes: 180, maxBroadcastsPerDay: 3 },
+        throttle: { cooldownMinutes: 1440, maxBroadcastsPerDay: 1 },
         template: {
-            title: "AC consumption is higher than usual",
-            body: "Procyon Star AC energy so far today is above the recent average. Check Analytics to see which units are driving it.",
+            title: "⚡ Energy use looks higher than usual",
+            body: "Yesterday's cooling used more energy than a normal day. Tap to see what drove it.",
             category: "Info",
             subCategory: "Warning",
             screen: "analytics",
-            content: [{ type: "button", label: "Open analytics", screen: "analytics" }],
+            content: [{ type: "button", label: "See why", screen: "analytics" }],
         },
     },
     {
         name: "Procyon Star · Daily AC digest",
-        description: "Morning summary that yesterday's AC consumption data is ready.",
+        description: "Morning summary of yesterday's AC energy, hours, and on/off times.",
         trigger: { kind: "schedule", intervalMinutes: 1440, timezone: "Asia/Kolkata" },
         conditions: {
             version: 1,
@@ -108,30 +108,54 @@ const RULES = [
         },
         throttle: { cooldownMinutes: 1440, maxBroadcastsPerDay: 1 },
         template: {
-            title: "Yesterday's AC usage is ready",
-            body: "Review yesterday's AC hours and energy for Procyon Star in Analytics.",
+            title: "📊 Your AC day is ready",
+            body: "Yesterday's cooling summary is waiting in the app. Tap to see how the site ran.",
             category: "Info",
             subCategory: "Information",
             screen: "analytics",
-            content: [{ type: "button", label: "Open analytics", screen: "analytics" }],
+            content: [{ type: "button", label: "See my day", screen: "analytics" }],
         },
     },
     {
         name: "Procyon Star · Weekly analytics review",
-        description: "Weekly reminder to review AC hours, energy, and usage pattern.",
+        description: "Weekly summary of AC hours, energy, and typical on/off times.",
         trigger: { kind: "schedule", intervalMinutes: 10080, timezone: "Asia/Kolkata" },
         conditions: {
             version: 1,
-            all: [{ field: "analytics.hasWeekData", op: "eq", value: true }],
+            all: [
+                { field: "analytics.hasWeekData", op: "eq", value: true },
+                { field: "analytics.weekPattern", op: "eq", value: true },
+            ],
         },
         throttle: { cooldownMinutes: 10080, maxBroadcastsPerDay: 1 },
         template: {
-            title: "Weekly AC analytics review",
-            body: "Last week's AC usage for Procyon Star is ready. Open Analytics for hours, energy, and usage pattern.",
+            title: "📅 Your week in cooling is ready",
+            body: "See how the site ran this week and when cooling usually starts and stops.",
             category: "Info",
             subCategory: "Information",
             screen: "analytics",
-            content: [{ type: "button", label: "Open analytics", screen: "analytics" }],
+            content: [{ type: "button", label: "See this week", screen: "analytics" }],
+        },
+    },
+    {
+        name: "Procyon Star · Suggested AC schedule",
+        description: "Suggest ON and OFF schedule times from the last 7 days of AC usage.",
+        trigger: { kind: "schedule", intervalMinutes: 10080, timezone: "Asia/Kolkata" },
+        conditions: {
+            version: 1,
+            all: [{ field: "analytics.weekPattern", op: "eq", value: true }],
+        },
+        throttle: { cooldownMinutes: 10080, maxBroadcastsPerDay: 1 },
+        template: {
+            title: "⏰ Your ACs have a usual rhythm",
+            body: "The site tends to start and stop around the same times. Tap to set one schedule for every unit.",
+            category: "Info",
+            subCategory: "Reminder",
+            screen: "schedule",
+            content: [
+                { type: "button", label: "Set this schedule", screen: "schedule" },
+                { type: "button", label: "See the pattern", screen: "analytics" },
+            ],
         },
     },
     {
@@ -142,14 +166,14 @@ const RULES = [
             version: 1,
             all: [{ field: "device.afterHoursOn", op: "eq", value: true }],
         },
-        throttle: { cooldownMinutes: 60, maxBroadcastsPerDay: 4 },
+        throttle: { cooldownMinutes: 180, maxBroadcastsPerDay: 1 },
         template: {
-            title: "An AC is still on after hours",
-            body: "A Procyon Star unit is still running after the last stop schedule. Open Devices to turn it off if the site is closed.",
+            title: "💡 Some ACs are still cooling",
+            body: "Cooling is still on after the last stop time. Tap to switch them off if the site is closed.",
             category: "Info",
             subCategory: "Warning",
             screen: "devices",
-            content: [{ type: "button", label: "Open devices", screen: "devices" }],
+            content: [{ type: "button", label: "Check my ACs", screen: "devices" }],
         },
     },
     {
@@ -160,14 +184,14 @@ const RULES = [
             version: 1,
             all: [{ field: "device.offlineMinutes", op: "gte", value: 30 }],
         },
-        throttle: { cooldownMinutes: 60, maxBroadcastsPerDay: 6 },
+        throttle: { cooldownMinutes: 180, maxBroadcastsPerDay: 1 },
         template: {
-            title: "An AC is offline",
-            body: "A Procyon Star AC has not reported online for 30 minutes. Open Devices to check the unit.",
+            title: "📡 Some ACs need a look",
+            body: "A few units have been quiet for a while. Tap to check them now.",
             category: "Info",
             subCategory: "Warning",
             screen: "devices",
-            content: [{ type: "button", label: "Open devices", screen: "devices" }],
+            content: [{ type: "button", label: "Check my ACs", screen: "devices" }],
         },
     },
     {
@@ -178,14 +202,14 @@ const RULES = [
             version: 1,
             all: [{ field: "device.unusualSetTemp", op: "eq", value: true }],
         },
-        throttle: { cooldownMinutes: 180, maxBroadcastsPerDay: 3 },
+        throttle: { cooldownMinutes: 180, maxBroadcastsPerDay: 1 },
         template: {
-            title: "Unusual AC set temperature",
-            body: "A Procyon Star AC is set much colder or warmer than usual. Open Devices if that was not intended.",
+            title: "🌡️ Some ACs are set differently",
+            body: "A few units are much colder or warmer than the rest. Tap to review the setpoints.",
             category: "Info",
             subCategory: "Warning",
             screen: "devices",
-            content: [{ type: "button", label: "Open devices", screen: "devices" }],
+            content: [{ type: "button", label: "Review setpoints", screen: "devices" }],
         },
     },
     {
@@ -196,17 +220,110 @@ const RULES = [
             version: 1,
             all: [{ field: "analytics.weekendConsumption", op: "eq", value: true }],
         },
-        throttle: { cooldownMinutes: 180, maxBroadcastsPerDay: 4 },
+        throttle: { cooldownMinutes: 180, maxBroadcastsPerDay: 1 },
         template: {
-            title: "AC is running on the weekend",
-            body: "Procyon Star has AC on or using energy on Saturday or Sunday. Open Devices if the site should be closed.",
+            title: "🏠 Cooling is running this weekend",
+            body: "The site is using energy on a day it is often closed. Tap to check the ACs or the usage. 👀",
             category: "Info",
             subCategory: "Warning",
             screen: "devices",
             content: [
-                { type: "button", label: "Open devices", screen: "devices" },
-                { type: "button", label: "Open analytics", screen: "analytics" },
+                { type: "button", label: "Check my ACs", screen: "devices" },
+                { type: "button", label: "See usage", screen: "analytics" },
             ],
+        },
+    },
+    {
+        name: "Procyon Star · Lighter energy day",
+        description: "Tell the site when yesterday's AC energy was well below the recent daily average.",
+        trigger: { kind: "schedule", intervalMinutes: 1440, timezone: "Asia/Kolkata" },
+        conditions: {
+            version: 1,
+            all: [{ field: "analytics.lowConsumption", op: "eq", value: true }],
+        },
+        throttle: { cooldownMinutes: 1440, maxBroadcastsPerDay: 1 },
+        template: {
+            title: "🌿 A lighter cooling day",
+            body: "Yesterday used less energy than a normal day. Tap to see the quieter day.",
+            category: "Info",
+            subCategory: "Information",
+            screen: "analytics",
+            content: [{ type: "button", label: "See my day", screen: "analytics" }],
+        },
+    },
+    {
+        name: "Procyon Star · Many ACs stayed off",
+        description: "Tell the site when fewer than usual ACs reported usage yesterday.",
+        trigger: { kind: "schedule", intervalMinutes: 1440, timezone: "Asia/Kolkata" },
+        conditions: {
+            version: 1,
+            all: [{ field: "analytics.idleUnits", op: "eq", value: true }],
+        },
+        throttle: { cooldownMinutes: 1440, maxBroadcastsPerDay: 1 },
+        template: {
+            title: "👀 Some ACs stayed quiet yesterday",
+            body: "Not every unit ran. Tap to check if any AC should have been on.",
+            category: "Info",
+            subCategory: "Information",
+            screen: "devices",
+            content: [
+                { type: "button", label: "Check my ACs", screen: "devices" },
+                { type: "button", label: "See usage", screen: "analytics" },
+            ],
+        },
+    },
+    {
+        name: "Procyon Star · Peak cooling window",
+        description: "Share the busiest cooling window from the last 7 days of analytics.",
+        trigger: { kind: "schedule", intervalMinutes: 10080, timezone: "Asia/Kolkata" },
+        conditions: {
+            version: 1,
+            all: [{ field: "analytics.peakWindow", op: "eq", value: true }],
+        },
+        throttle: { cooldownMinutes: 10080, maxBroadcastsPerDay: 1 },
+        template: {
+            title: "☀️ {{peakLabel}} is when your ACs work hardest",
+            body: "This week's cooling was busiest in one part of the day. Tap to see the pattern.",
+            category: "Info",
+            subCategory: "Information",
+            screen: "usagePattern",
+            content: [{ type: "button", label: "See my pattern", screen: "usagePattern" }],
+        },
+    },
+    {
+        name: "Procyon Star · Night cooling",
+        description: "Alert when analytics show meaningful AC runtime overnight.",
+        trigger: { kind: "schedule", intervalMinutes: 10080, timezone: "Asia/Kolkata" },
+        conditions: {
+            version: 1,
+            all: [{ field: "analytics.nightCooling", op: "eq", value: true }],
+        },
+        throttle: { cooldownMinutes: 10080, maxBroadcastsPerDay: 1 },
+        template: {
+            title: "🌃 Your ACs ran overnight",
+            body: "Overnight cooling showed up this week. Tap to set an OFF time if the site should be closed.",
+            category: "Info",
+            subCategory: "Warning",
+            screen: "schedule",
+            content: [{ type: "button", label: "Set night OFF", screen: "schedule" }],
+        },
+    },
+    {
+        name: "Procyon Star · Typical set temperature",
+        description: "Share the site's average AC set temperature from the last 7 days.",
+        trigger: { kind: "schedule", intervalMinutes: 10080, timezone: "Asia/Kolkata" },
+        conditions: {
+            version: 1,
+            all: [{ field: "analytics.setTemp", op: "eq", value: true }],
+        },
+        throttle: { cooldownMinutes: 10080, maxBroadcastsPerDay: 1 },
+        template: {
+            title: "🌡️ Your usual AC setpoint is ready",
+            body: "See how the site was set this week. A slightly warmer setting can save energy. Tap to review the units.",
+            category: "Info",
+            subCategory: "Information",
+            screen: "devices",
+            content: [{ type: "button", label: "Review setpoints", screen: "devices" }],
         },
     },
 ];
@@ -227,13 +344,22 @@ async function main() {
 
     const audience = { mode: "customers", customerIds: [customer._id], roles: [] };
     let created = 0;
-    let skipped = 0;
+    let updated = 0;
 
     for (const spec of RULES) {
         const existing = await NotificationRule.findOne({ name: spec.name });
         if (existing) {
-            skipped += 1;
-            console.log(`Skip (exists): ${spec.name}`);
+            existing.description = spec.description;
+            existing.trigger = spec.trigger;
+            existing.conditions = spec.conditions;
+            existing.throttle = spec.throttle;
+            existing.template = spec.template;
+            existing.audience = audience;
+            existing.updatedBy = by;
+            existing.history.push({ action: "updated", by, note: "Removed numbers and added emoji to notification copy" });
+            await existing.save();
+            updated += 1;
+            console.log(`Updated (${existing.status}): ${spec.name}`);
             continue;
         }
         await NotificationRule.create({
@@ -249,7 +375,7 @@ async function main() {
         console.log(`Created pending: ${spec.name}`);
     }
 
-    console.log(`Done. created=${created} skipped=${skipped} customer=${customer.customerName} (${customer.customerId})`);
+    console.log(`Done. created=${created} updated=${updated} customer=${customer.customerName} (${customer.customerId})`);
     await mongoose.disconnect();
 }
 

@@ -39,7 +39,7 @@ function snippet(value, max = 220) {
 }
 
 function statusLabel(status) {
-    const labels = { pending: "Pending", approved: "Approved", sent: "Sent", failed: "Failed", inProgress: "In progress", LIVE: "Active", SENT: "Sent", PAUSED: "Paused", STOPPED: "Stopped" };
+    const labels = { pending: "Pending", approved: "Approved", sent: "Sent", failed: "Failed", inProgress: "In progress", LIVE: "Active", SENT: "Sent", PAUSED: "Paused", STOPPED: "Stopped", INPROGRESS: "Active", SCHEDULED: "Scheduled", CANCELED: "Canceled" };
     return labels[status] || status || "";
 }
 
@@ -133,6 +133,44 @@ function reasonRows(failures, failedTotal) {
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">${rows}</table>`;
 }
 
+function emailCard(item) {
+    const delivered = Number(item.delivered) || 0;
+    const failed = Number(item.failed) || 0;
+    const subject = snippet(item.subject, 180);
+    return `<tr><td style="padding:8px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;background:#ffffff;border:1px solid ${LINE};">
+        <tr><td style="padding:16px 18px;border-left:4px solid #0284c7;">
+          <div style="font-size:15px;line-height:21px;font-weight:bold;color:${INK};">${escapeHtml(item.title)}</div>
+          <div style="font-size:12px;line-height:18px;color:${MUTED};padding-top:2px;">
+            ${item.subject ? `${escapeHtml(item.subject)} · ` : ""}${escapeHtml(statusLabel(item.status))}${item.at ? ` · ${escapeHtml(when(item.at))} IST` : ""}
+          </div>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:12px;"><tr>
+            ${metricCell("Sent", item.sent, "#0052aa")}
+            ${metricCell("Delivered", delivered, GREEN)}
+            ${metricCell("Opened", item.opened, BRAND)}
+            ${metricCell("Failed", failed, failed ? RED : MUTED)}
+          </tr></table>
+          <div style="padding-top:8px;">${bar([
+              { value: delivered, color: "#059e17" },
+              { value: failed, color: "#d90808" },
+          ])}</div>
+          <div style="font-size:12px;line-height:18px;color:${MUTED};padding-top:6px;">Green is delivered. Red is bounced or failed. These are Zoho Campaigns counts.</div>
+          ${reasonRows(item.failures, failed).replace("Why messages failed", "Why emails failed").replace("No failure reasons stored for this template.", "No failure reasons stored for this campaign.")}
+          ${
+              subject
+                  ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:12px;background:#eef6fb;">
+              <tr><td style="padding:12px 14px;">
+                <div style="font-size:11px;line-height:14px;font-weight:bold;color:${MUTED};text-transform:uppercase;letter-spacing:0.4px;">Subject</div>
+                <div style="font-size:13px;line-height:19px;color:${INK};padding-top:4px;">${escapeHtml(subject)}</div>
+              </td></tr>
+            </table>`
+                  : ""
+          }
+        </td></tr>
+      </table>
+    </td></tr>`;
+}
+
 function whatsappCard(item) {
     const delivered = Number(item.delivered) || 0;
     const failed = Number(item.failed) || 0;
@@ -186,28 +224,32 @@ function simpleList(items, empty) {
 export function weeklyReportHtml({ name, report, calendarUrl }) {
     const app = report.broadcasts;
     const whatsapp = report.whatsapp;
+    const email = report.email || { campaigns: 0, sent: 0, delivered: 0, opened: 0, failed: 0, items: [] };
     const deliveryRate = pct(app.delivered, app.targeted);
-    const attention = (whatsapp.items || []).filter((item) => item.failed > 0 && item.failed >= item.delivered).slice(0, 5);
+    const attention = [
+        ...(whatsapp.items || []).filter((item) => item.failed > 0 && item.failed >= item.delivered).map((item) => ({ ...item, channel: "WhatsApp" })),
+        ...(email.items || []).filter((item) => item.failed > 0 && item.failed >= item.delivered).map((item) => ({ ...item, channel: "Email" })),
+    ].slice(0, 5);
 
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Circolife weekly report</title>
+  <title>Circo Cast weekly report</title>
 </head>
 <body style="margin:0;padding:0;background:#f4f1f3;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;background:#f4f1f3;">
     <tr><td align="center" style="padding:24px 12px;">
       <table role="presentation" width="640" cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;max-width:640px;">
         <tr><td bgcolor="${BRAND}" style="padding:28px 28px 22px;background:${BRAND};">
-          <div style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:16px;letter-spacing:1.2px;text-transform:uppercase;color:#f6edf5;">Circolife notification center</div>
+          <div style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:16px;letter-spacing:1.2px;text-transform:uppercase;color:#f6edf5;">Circo Cast · a Circolife product</div>
           <div style="font-family:Arial,Helvetica,sans-serif;font-size:26px;line-height:32px;font-weight:bold;color:#ffffff;padding-top:6px;">Weekly performance report</div>
           <div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:20px;color:#f6edf5;padding-top:6px;">${escapeHtml(report.label)}</div>
         </td></tr>
         <tr><td style="padding:20px 20px 0;font-family:Arial,Helvetica,sans-serif;">
           <div style="font-size:15px;line-height:22px;color:${INK};">Hello ${escapeHtml(name)},</div>
-          <div style="font-size:14px;line-height:21px;color:${MUTED};padding-top:6px;">This report covers in-app notifications and WhatsApp templates for the week. Counts below are the exact totals. Each card shows delivery, failure, and, for WhatsApp, why messages failed.</div>
+          <div style="font-size:14px;line-height:21px;color:${MUTED};padding-top:6px;">This report covers in-app notifications, WhatsApp templates, and Zoho email campaigns for the week. Counts below are the exact totals. Each card shows delivery, failure, and why messages failed.</div>
         </td></tr>
         <tr><td style="padding:16px 14px 0;font-family:Arial,Helvetica,sans-serif;">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
@@ -219,6 +261,10 @@ export function weeklyReportHtml({ name, report, calendarUrl }) {
               ${kpi("WhatsApp delivered", num(whatsapp.delivered), `${num(whatsapp.read)} read · ${num(whatsapp.campaigns)} campaigns`, GREEN)}
               ${kpi("WhatsApp failed", num(whatsapp.failed), `${num(whatsapp.sent)} marked sent by WhatsApp`, whatsapp.failed ? RED : GREEN)}
             </tr>
+            <tr>
+              ${kpi("Email delivered", num(email.delivered), `${num(email.opened)} opened · ${num(email.campaigns)} campaigns`, GREEN)}
+              ${kpi("Email failed", num(email.failed), `${num(email.sent)} marked sent by Zoho`, email.failed ? RED : GREEN)}
+            </tr>
           </table>
         </td></tr>
         ${
@@ -228,7 +274,7 @@ export function weeklyReportHtml({ name, report, calendarUrl }) {
               <tr><td style="padding:14px 16px;">
                 <div style="font-size:13px;line-height:18px;font-weight:bold;color:${RED};">Needs attention</div>
                 <div style="font-size:13px;line-height:19px;color:#494949;padding-top:4px;">${attention
-                    .map((item) => `${escapeHtml(item.title)}: ${num(item.failed)} failed, ${num(item.delivered)} delivered`)
+                    .map((item) => `${escapeHtml(item.channel)} · ${escapeHtml(item.title)}: ${num(item.failed)} failed, ${num(item.delivered)} delivered`)
                     .join("<br>")}</div>
               </td></tr>
             </table>
@@ -241,6 +287,8 @@ export function weeklyReportHtml({ name, report, calendarUrl }) {
         ${(app.failedItems || []).length ? `<tr><td style="padding:12px 8px 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:bold;color:${RED};">Failed to send</td></tr>${simpleList(app.failedItems, "")}` : ""}
         ${sectionTitle("WhatsApp templates", "Each campaign includes the template that was sent, delivery counts, and the top failure reasons.")}
         ${(whatsapp.items || []).length ? whatsapp.items.map(whatsappCard).join("") : `<tr><td style="padding:8px 16px;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:${MUTED};">No WhatsApp campaign fell in this week.</td></tr>`}
+        ${sectionTitle("Email campaigns", "Each campaign includes the subject, delivery counts, and the top bounce or failure reasons.")}
+        ${(email.items || []).length ? email.items.map(emailCard).join("") : `<tr><td style="padding:8px 16px;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:${MUTED};">No email campaign fell in this week.</td></tr>`}
         <tr><td align="center" style="padding:28px 16px 8px;font-family:Arial,Helvetica,sans-serif;">
           ${
               calendarUrl
@@ -251,7 +299,7 @@ export function weeklyReportHtml({ name, report, calendarUrl }) {
           }
         </td></tr>
         <tr><td style="padding:8px 24px 28px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:${MUTED};text-align:center;">
-          Sent to active Circolife dashboard users. Phone numbers are not included.<br>Circolife Notification Dashboard
+          Sent to active Circo Cast users. Phone numbers and email addresses are not included.<br>Circo Cast · a Circolife product
         </td></tr>
       </table>
     </td></tr>
@@ -263,8 +311,10 @@ export function weeklyReportHtml({ name, report, calendarUrl }) {
 export function weeklyReportText({ name, report }) {
     const app = report.broadcasts;
     const whatsapp = report.whatsapp;
+    const email = report.email || { campaigns: 0, sent: 0, delivered: 0, opened: 0, failed: 0, items: [] };
     const lines = [
-        `Circolife weekly performance report`,
+        `Circo Cast weekly performance report`,
+        `A Circolife product`,
         report.label,
         ``,
         `Hello ${name},`,
@@ -284,6 +334,14 @@ export function weeklyReportText({ name, report }) {
             lines.push(`  ${failure.code ? `${failure.code} ` : ""}${failure.reason}: ${failure.count}`);
         }
         if (item.templateBody) lines.push(`  Template: ${snippet(item.templateBody, 180)}`);
+    }
+    lines.push(``, `Email: ${email.campaigns} campaigns, sent ${email.sent}, delivered ${email.delivered}, opened ${email.opened}, failed ${email.failed}.`, ``);
+    for (const item of email.items || []) {
+        lines.push(`- ${item.title}${item.subject ? ` (${item.subject})` : ""}`);
+        lines.push(`  Sent ${item.sent}, delivered ${item.delivered}, opened ${item.opened}, failed ${item.failed}`);
+        for (const failure of item.failures || []) {
+            lines.push(`  ${failure.code ? `${failure.code} ` : ""}${failure.reason}: ${failure.count}`);
+        }
     }
     return lines.join("\n");
 }
