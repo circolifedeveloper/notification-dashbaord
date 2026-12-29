@@ -21,6 +21,15 @@ const failureSchema = new mongoose.Schema(
     { _id: false }
 );
 
+const createdBySchema = new mongoose.Schema(
+    {
+        id: { type: String, trim: true, default: "" },
+        name: { type: String, trim: true, default: "" },
+        email: { type: String, trim: true, default: "" },
+    },
+    { _id: false }
+);
+
 const zohoCampaignSchema = new mongoose.Schema(
     {
         campaignId: { type: String, required: true, unique: true, trim: true },
@@ -28,6 +37,17 @@ const zohoCampaignSchema = new mongoose.Schema(
         name: { type: String, required: true, trim: true, maxlength: 200 },
         subject: { type: String, trim: true, default: "", maxlength: 300 },
         status: { type: String, required: true, trim: true, uppercase: true, maxlength: 32 },
+        source: { type: String, enum: ["zoho", "dashboard"], default: "zoho" },
+        createdBy: { type: createdBySchema, default: () => ({}) },
+        rejectionReason: { type: String, trim: true, default: "", maxlength: 1000 },
+        fromName: { type: String, trim: true, default: "", maxlength: 120 },
+        fromEmail: { type: String, trim: true, default: "", maxlength: 200 },
+        listKey: { type: String, trim: true, default: "", maxlength: 80 },
+        listName: { type: String, trim: true, default: "", maxlength: 200 },
+        topicId: { type: String, trim: true, default: "", maxlength: 80 },
+        contentUrl: { type: String, trim: true, default: "", maxlength: 2000 },
+        contentToken: { type: String, trim: true, default: "", maxlength: 80 },
+        htmlContent: { type: String, default: "", maxlength: 300000, select: false },
         audienceSize: { type: Number, default: 0, min: 0 },
         sent: { type: Number, default: 0, min: 0 },
         delivered: { type: Number, default: 0, min: 0 },

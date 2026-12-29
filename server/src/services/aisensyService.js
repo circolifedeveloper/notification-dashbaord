@@ -2,6 +2,8 @@ import env from "../config/env.js";
 import AisensyData from "../models/AisensyData.js";
 import { notFound } from "../utils/httpError.js";
 import { parsePagination } from "../utils/validation.js";
+import { sumWhatsAppCost, withWhatsAppPrice } from "../utils/campaignPricing.js";
+import { mediaFilename } from "../utils/whatsappMedia.js";
 
 const API_BASE = "https://apis.aisensy.com/project-apis/v1";
 const PAGE_SIZE = 100;
@@ -11,7 +13,7 @@ const FAILURE_PAGE_SIZE = 100;
 const MAX_FAILURE_PAGES = 20;
 const REQUEST_TIMEOUT_MS = 20000;
 
-const STATUS_KEYS = ["SCHEDULED", "SENDING", "LIVE", "SENT", "PAUSED", "STOPPED", "FAILED"];
+const STATUS_KEYS = ["PENDING", "REJECTED", "SCHEDULED", "SENDING", "LIVE", "SENT", "PAUSED", "STOPPED", "FAILED"];
 const ANALYTICS_STATUSES = new Set(["SENDING", "LIVE", "SENT", "PAUSED", "STOPPED", "FAILED"]);
 
 const COUNT_KEYS = {
@@ -84,7 +86,7 @@ function templateSnapshot(raw) {
         category: firstString(template.category).slice(0, 40),
         headerType: firstString(header.type, template.type).toUpperCase().slice(0, 32),
         headerText: firstString(header.text).slice(0, 300),
-        headerMediaUrl: httpsUrl(header.media_url),
+        headerMediaUrl: httpsUrl(messagePayload.media?.url) || httpsUrl(header.media_url),
         body: firstString(template.sample_text, template.text).slice(0, 4000),
         footer: firstString(template.footer).slice(0, 200),
         buttons: buttons
@@ -252,7 +254,9 @@ async function aisensyRequest(path, { method = "GET", body } = {}) {
     }
     if (!response.ok) {
         const message = firstString(payload?.message, payload?.error, text).slice(0, 300) || `HTTP ${response.status}`;
-        throw new Error(message);
+        const error = new Error(message);
+        error.status = response.status;
+        throw error;
     }
     return payload;
 }
@@ -386,6 +390,41 @@ export async function syncAisensyBroadcasts() {
             stored += 1;
         });
 
+        const dashboardApi = await AisensyData.find({
+            source: "dashboard",
+            type: "API",
+            status: { $in: [...ANALYTICS_STATUSES] },
+        })
+            .select("campaignId submitted status")
+            .lean();
+        await mapPool(dashboardApi, ANALYTICS_CONCURRENCY, async (row) => {
+            if (!/^[a-fA-F0-9]{16,32}$/.test(row.campaignId)) return;
+            if (row.status === "FAILED" && !row.submitted) return;
+            let counts = null;
+            let failures = null;
+            try {
+                counts = await analyticsFor(row.campaignId);
+            } catch (error) {
+                analyticsFailed += 1;
+                console.error(`[AiSensy] Analytics failed for ${row.campaignId}:`, error.message);
+            }
+            try {
+                failures = await failureReasons(row.campaignId);
+            } catch (error) {
+                console.error(`[AiSensy] Failure reasons failed for ${row.campaignId}:`, error.message);
+            }
+            const update = { syncedAt: new Date() };
+            if (counts) {
+                update.sent = counts.sent;
+                update.delivered = counts.delivered;
+                update.read = counts.read;
+                update.failed = counts.failed;
+                update.daily = counts.daily || [];
+            }
+            if (failures) update.failures = failures;
+            await AisensyData.updateOne({ campaignId: row.campaignId }, { $set: update });
+        });
+
         console.log(`[AiSensy] Stored ${stored} broadcast campaign(s); analytics missed ${analyticsFailed}`);
         return { stored, skippedType, analyticsFailed };
     } finally {
@@ -394,7 +433,7 @@ export async function syncAisensyBroadcasts() {
 }
 
 export async function getAisensyStats() {
-    const [grouped, messages, latest, total] = await Promise.all([
+    const [grouped, messages, latest, total, priceDocs] = await Promise.all([
         AisensyData.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
         AisensyData.aggregate([
             {
@@ -409,6 +448,7 @@ export async function getAisensyStats() {
         ]),
         AisensyData.findOne().sort({ syncedAt: -1 }).select("syncedAt").lean(),
         AisensyData.countDocuments(),
+        AisensyData.find().select("delivered audienceSize template.category").lean(),
     ]);
 
     const counts = Object.fromEntries(STATUS_KEYS.map((status) => [status, 0]));
@@ -425,12 +465,14 @@ export async function getAisensyStats() {
             delivered: messageRow.delivered || 0,
             read: messageRow.read || 0,
             failed: messageRow.failed || 0,
+            estimatedCostInr: await sumWhatsAppCost(priceDocs || []),
         },
         syncedAt: latest?.syncedAt || null,
     };
 }
 
-const LIST_FIELDS = "campaignId name type status audienceSize submitted sent delivered read failed templateName aisensyCreatedAt scheduledAt syncedAt";
+const LIST_FIELDS =
+    "campaignId name type status source audienceSize submitted sent delivered read failed failures templateName template.category template.headerType template.headerMediaUrl createdBy rejectionReason aisensyCreatedAt scheduledAt syncedAt";
 
 export async function listAisensyCampaigns(query) {
     const { page, limit, skip } = parsePagination(query, { defaultLimit: 20, maxLimit: 50 });
@@ -443,7 +485,7 @@ export async function listAisensyCampaigns(query) {
         AisensyData.countDocuments(filter),
     ]);
     return {
-        items,
+        items: items.map(withWhatsAppPrice),
         page,
         limit,
         total,
@@ -455,5 +497,170 @@ export async function listAisensyCampaigns(query) {
 export async function getAisensyCampaign(campaignId) {
     const campaign = await AisensyData.findOne({ campaignId }).lean();
     if (!campaign) throw notFound("WhatsApp campaign not found");
-    return campaign;
+    return withWhatsAppPrice(campaign);
 }
+
+function requireConfigured() {
+    if (!isAisensyConfigured()) {
+        const error = new Error("WhatsApp is not configured");
+        error.status = 400;
+        throw error;
+    }
+}
+
+function templateButtons(raw) {
+    const fromButtons = Array.isArray(raw.buttons) ? raw.buttons : [];
+    const fromCta = Array.isArray(raw.call_to_action) ? raw.call_to_action : [];
+    const fromReplies = (Array.isArray(raw.quick_replies) ? raw.quick_replies : [])
+        .filter((title) => typeof title === "string")
+        .map((title) => ({ type: "QUICK_REPLY", button_title: title }));
+    const source = fromButtons.length ? fromButtons : [...fromCta, ...fromReplies];
+    return source
+        .slice(0, 3)
+        .map((button) => {
+            const type = firstString(button?.type).toUpperCase().replace(/\s+/g, "_").slice(0, 32);
+            return {
+                type,
+                title: firstString(button?.button_title, button?.title, button?.text).slice(0, 40),
+                value: type === "URL" ? httpsUrl(button?.button_value || button?.url) : firstString(button?.button_value).slice(0, 40),
+            };
+        })
+        .filter((button) => button.title);
+}
+
+export function normalizeTemplate(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const id = firstString(raw.id, raw._id, raw.template_id);
+    const name = firstString(raw.name, raw.label);
+    if (!id || !name) return null;
+    const header = raw.header && typeof raw.header === "object" ? raw.header : {};
+    const text = firstString(raw.text, raw.sample_text);
+    const paramMatches = text.match(/\{\{\d+\}\}/g) || [];
+    const paramCount = num(raw.total_parameters) || new Set(paramMatches).size;
+    return {
+        id,
+        name: name.slice(0, 200),
+        label: firstString(raw.label, raw.name).slice(0, 200),
+        status: firstString(raw.status).toUpperCase().slice(0, 32) || "PENDING",
+        category: firstString(raw.category).slice(0, 40),
+        language: firstString(raw.language).slice(0, 40),
+        type: firstString(raw.type).toUpperCase().slice(0, 32) || "TEXT",
+        body: text.slice(0, 4000),
+        sampleText: firstString(raw.sample_text).slice(0, 4000),
+        headerType: firstString(header.type, raw.type).toUpperCase().slice(0, 32),
+        headerText: firstString(header.text).slice(0, 300),
+        headerMediaUrl: httpsUrl(header.media_url),
+        footer: firstString(raw.footer, raw.footerText).slice(0, 200),
+        buttons: templateButtons(raw),
+        paramCount,
+        rejectedReason: firstString(raw.rejected_reason, raw.reason).slice(0, 500),
+        createdAt: toDate(raw.created_at ?? raw.createdAt),
+    };
+}
+
+export async function listWaTemplates() {
+    requireConfigured();
+    const items = [];
+    let after = "";
+    for (let page = 0; page < 20; page += 1) {
+        const query = new URLSearchParams({ limit: "100" });
+        if (after) query.set("after", after);
+        const payload = await aisensyGet(`/wa_template?${query}`);
+        const rows = Array.isArray(payload?.template) ? payload.template : [];
+        for (const row of rows) {
+            const template = normalizeTemplate(row);
+            if (template) items.push(template);
+        }
+        if (rows.length < 100) break;
+        after = firstString(rows[rows.length - 1]?.id);
+        if (!after) break;
+    }
+    return items;
+}
+
+export async function getWaTemplate(templateId) {
+    requireConfigured();
+    const payload = await aisensyGet(`/wa_template/${encodeURIComponent(templateId)}`);
+    const template = normalizeTemplate(payload?.template && typeof payload.template === "object" ? payload.template : payload);
+    if (!template) throw notFound("WhatsApp template not found");
+    return template;
+}
+
+export async function findApprovedTemplate(name) {
+    const templates = await listWaTemplates();
+    return templates.find((item) => item.name === name && item.status === "APPROVED") || null;
+}
+
+export async function submitWaTemplate(body) {
+    requireConfigured();
+    const payload = await aisensyPost("/wa_template", body);
+    return normalizeTemplate(payload?.template && typeof payload.template === "object" ? payload.template : payload);
+}
+
+export async function createApiCampaign({ campaignName, templateName }) {
+    requireConfigured();
+    return aisensyPost("/campaign/api", {
+        campaign_name: campaignName,
+        template_name: templateName,
+    });
+}
+
+export async function getApiCampaign(campaignId) {
+    requireConfigured();
+    return aisensyGet(`/campaign/api/${encodeURIComponent(campaignId)}`);
+}
+
+export async function upsertContact({ name, phone }) {
+    requireConfigured();
+    try {
+        return await aisensyPost("/contact", { name, mobile_number: phone });
+    } catch (error) {
+        const exists = error.status === 409 || /exist|already/i.test(error.message);
+        if (!exists) throw error;
+        const found = await aisensyGet(`/contact?action=FetchContact&mobile_number=${encodeURIComponent(phone)}`);
+        const contactId = firstString(found?.id, found?.contact?.id);
+        if (!contactId) return found;
+        return aisensyRequest(`/contact/${encodeURIComponent(contactId)}`, { method: "PATCH", body: { name } });
+    }
+}
+
+export async function sendCampaignMessage({ campaignName, name, phone, templateParams, mediaUrl }) {
+    requireConfigured();
+    const body = {
+        campaign_name: campaignName,
+        phone_number: phone,
+        name,
+    };
+    if (Array.isArray(templateParams) && templateParams.length) body.template_params = templateParams;
+    if (mediaUrl) body.media = { url: mediaUrl, filename: mediaFilename(mediaUrl) };
+    return aisensyPost("/campaign/api/send", body);
+}
+
+export async function refreshCampaignAnalytics(campaignId) {
+    if (!isAisensyConfigured() || !campaignId) return null;
+    let counts = null;
+    let failures = null;
+    try {
+        counts = await analyticsFor(campaignId);
+    } catch (error) {
+        console.error(`[AiSensy] Analytics failed for ${campaignId}:`, error.message);
+    }
+    try {
+        failures = await failureReasons(campaignId);
+    } catch (error) {
+        console.error(`[AiSensy] Failure reasons failed for ${campaignId}:`, error.message);
+    }
+    const update = { syncedAt: new Date() };
+    if (counts) {
+        update.sent = counts.sent;
+        update.delivered = counts.delivered;
+        update.read = counts.read;
+        update.failed = counts.failed;
+        update.daily = counts.daily || [];
+    }
+    if (failures) update.failures = failures;
+    await AisensyData.updateOne({ campaignId }, { $set: update });
+    return counts;
+}
+
+export { mapPool };

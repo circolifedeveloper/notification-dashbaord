@@ -2,6 +2,7 @@ import env from "../config/env.js";
 import ZohoCampaign from "../models/ZohoCampaign.js";
 import { notFound } from "../utils/httpError.js";
 import { parsePagination } from "../utils/validation.js";
+import { emailRateInr, sumEmailCost, withEmailPrice } from "../utils/campaignPricing.js";
 
 const PAGE_SIZE = 50;
 const MAX_PAGES = 20;
@@ -11,7 +12,7 @@ const MAX_RECIPIENT_PAGES = 40;
 const REQUEST_TIMEOUT_MS = 20000;
 const TOKEN_SKEW_MS = 60000;
 
-const STATUS_KEYS = ["INPROGRESS", "SENT", "PAUSED", "STOPPED", "SCHEDULED", "CANCELED"];
+const STATUS_KEYS = ["PENDING", "REJECTED", "INPROGRESS", "SENT", "PAUSED", "STOPPED", "SCHEDULED", "CANCELED", "FAILED"];
 const SKIP_STATUSES = new Set(["DRAFT", "DRAFTS", "TOBEREVIEWED", "REVIEWED", "INTESTING"]);
 const REPORT_STATUSES = new Set(["INPROGRESS", "SENT", "PAUSED", "STOPPED", "CANCELED"]);
 
@@ -401,7 +402,8 @@ async function accessToken(force = false) {
 
 async function zohoRequest(path, { method = "GET", query, form, retry = true } = {}) {
     const url = new URL(`${env.zohoCampaigns.apiBase}${path}`);
-    const params = { resfmt: "JSON", ...(query || {}) };
+    const params = { ...(query || {}) };
+    if (method !== "POST") params.resfmt = "JSON";
     for (const [key, value] of Object.entries(params)) {
         if (value != null && value !== "") url.searchParams.set(key, String(value));
     }
@@ -412,9 +414,9 @@ async function zohoRequest(path, { method = "GET", query, form, retry = true } =
         Authorization: `Zoho-oauthtoken ${token}`,
     };
     let body;
-    if (form) {
+    if (form || method === "POST") {
         headers["Content-Type"] = "application/x-www-form-urlencoded";
-        body = new URLSearchParams(form).toString();
+        body = new URLSearchParams({ resfmt: "JSON", ...(form || {}) }).toString();
     }
 
     const response = await fetch(url, {
@@ -428,8 +430,16 @@ async function zohoRequest(path, { method = "GET", query, form, retry = true } =
         await accessToken(true);
         return zohoRequest(path, { method, query, form, retry: false });
     }
+    const contentType = String(response.headers.get("content-type") || "");
+    const rawMessage = firstString(payload?.message, payload?.error, payload?.Message);
+    if (!contentType.includes("json") || /IAM_EXCEPTION|INVALID_OAUTHSCOPE/i.test(rawMessage)) {
+        const error = new Error("Zoho refresh token needs campaign create, update, and mailing-list read access");
+        error.code = "INVALID_OAUTHSCOPE";
+        error.status = 400;
+        throw error;
+    }
     const code = firstString(payload?.code, payload?.Code);
-    const message = firstString(payload?.message, payload?.error, payload?.Message);
+    const message = rawMessage;
     if (code === "6101" || /no contacts in this list/i.test(message)) return payload;
     const failedStatus = firstString(payload?.status).toLowerCase() === "error";
     if (!response.ok || failedStatus || (code && code !== "0" && code !== "200")) {
@@ -681,6 +691,7 @@ export async function syncZohoCampaigns() {
 
         const keepIds = campaigns.map((campaign) => campaign.campaignId);
         const removed = await ZohoCampaign.deleteMany({
+            source: { $ne: "dashboard" },
             $or: [{ zuid: { $ne: owner } }, { campaignId: { $nin: keepIds } }],
         });
 
@@ -694,7 +705,7 @@ export async function syncZohoCampaigns() {
 }
 
 export async function getZohoStats() {
-    const [grouped, messages, latest, total] = await Promise.all([
+    const [grouped, messages, latest, total, priceDocs] = await Promise.all([
         ZohoCampaign.aggregate([{ $match: ownedFilter() }, { $group: { _id: "$status", count: { $sum: 1 } } }]),
         ZohoCampaign.aggregate([
             { $match: ownedFilter() },
@@ -711,6 +722,7 @@ export async function getZohoStats() {
         ]),
         ZohoCampaign.findOne(ownedFilter()).sort({ syncedAt: -1 }).select("syncedAt").lean(),
         ZohoCampaign.countDocuments(ownedFilter()),
+        ZohoCampaign.find(ownedFilter()).select("sent audienceSize").lean(),
     ]);
 
     const counts = Object.fromEntries(STATUS_KEYS.map((status) => [status, 0]));
@@ -728,13 +740,15 @@ export async function getZohoStats() {
             opened: messageRow.opened || 0,
             clicked: messageRow.clicked || 0,
             failed: messageRow.failed || 0,
+            estimatedCostInr: await sumEmailCost(priceDocs || []),
+            rateInr: emailRateInr(),
         },
         syncedAt: latest?.syncedAt || null,
     };
 }
 
 const LIST_FIELDS =
-    "campaignId name subject status audienceSize sent delivered opened clicked failed hardBounce softBounce unsent previewUrl zohoCreatedAt scheduledAt sentAt syncedAt";
+    "campaignId name subject status source audienceSize sent delivered opened clicked failed hardBounce softBounce unsent previewUrl createdBy rejectionReason listName fromEmail zohoCreatedAt scheduledAt sentAt syncedAt";
 
 export async function listZohoCampaigns(query) {
     const { page, limit, skip } = parsePagination(query, { defaultLimit: 20, maxLimit: 50 });
@@ -747,17 +761,106 @@ export async function listZohoCampaigns(query) {
         ZohoCampaign.countDocuments(filter),
     ]);
     return {
-        items,
+        items: items.map(withEmailPrice),
         page,
         limit,
         total,
         totalPages: Math.max(1, Math.ceil(total / limit)),
         configured: isZohoConfigured(),
+        rateInr: emailRateInr(),
     };
 }
 
 export async function getZohoCampaign(campaignId) {
     const campaign = await ZohoCampaign.findOne(ownedFilter({ campaignId })).lean();
     if (!campaign) throw notFound("Email campaign not found");
-    return campaign;
+    delete campaign.htmlContent;
+    delete campaign.contentToken;
+    return withEmailPrice(campaign);
+}
+
+function requireZoho() {
+    if (!isZohoConfigured()) {
+        const error = new Error("Email is not configured");
+        error.status = 400;
+        throw error;
+    }
+}
+
+export async function listZohoMailingLists() {
+    requireZoho();
+    const payload = await zohoRequest("/getmailinglists", { query: { sort: "asc", fromindex: 1, range: 100 } });
+    const rows = Array.isArray(payload?.list_of_details) ? payload.list_of_details : [];
+    return rows
+        .map((row) => ({
+            listKey: firstString(row.listkey, row.listKey, row.list_key),
+            name: firstString(row.listname, row.listName, row.name).slice(0, 200) || "Untitled list",
+            contacts: num(row.noofcontacts, row.contacts_count, row.contactCount),
+        }))
+        .filter((row) => row.listKey);
+}
+
+export async function listZohoTopics() {
+    requireZoho();
+    try {
+        const payload = await zohoRequest("/topics", { query: { fromindex: 1, range: 50 } });
+        const rows = Array.isArray(payload?.topics) ? payload.topics : Array.isArray(payload?.topic_details) ? payload.topic_details : [];
+        return rows
+            .map((row) => ({
+                topicId: firstString(row.topic_id, row.topicId, row.id),
+                name: firstString(row.topic_name, row.topicName, row.name).slice(0, 200),
+            }))
+            .filter((row) => row.topicId);
+    } catch {
+        return [];
+    }
+}
+
+export async function createZohoCampaign({ name, fromEmail, fromName, subject, contentUrl, listKey, topicId }) {
+    requireZoho();
+    const form = {
+        campaignname: name,
+        from_email: fromEmail,
+        subject,
+        content_url: contentUrl,
+        list_details: JSON.stringify({ [listKey]: [] }),
+    };
+    if (fromName) form.from_name = fromName;
+    if (topicId) form.topicId = topicId;
+    const payload = await zohoRequest("/createCampaign", { method: "POST", form });
+    const campaignKey = firstString(payload?.campaignKey, payload?.campaign_key, payload?.campaignkey);
+    if (!campaignKey) throw new Error("Zoho did not return a campaign key");
+    return { campaignKey, payload };
+}
+
+export async function sendZohoCampaign(campaignKey) {
+    requireZoho();
+    return zohoRequest("/sendcampaign", { method: "POST", form: { campaignkey: campaignKey } });
+}
+
+export async function scheduleZohoCampaign(campaignKey, scheduledAt) {
+    requireZoho();
+    const parts = new Intl.DateTimeFormat("en-US", {
+        timeZone: "Asia/Kolkata",
+        month: "2-digit",
+        day: "2-digit",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+    }).formatToParts(new Date(scheduledAt));
+    const pick = (type) => parts.find((part) => part.type === type)?.value || "";
+    const minute = String(Math.round(Number(pick("minute")) / 5) * 5).padStart(2, "0");
+    return zohoRequest("/sendcampaign", {
+        method: "POST",
+        query: { isschedule: "true" },
+        form: {
+            campaignkey: campaignKey,
+            scheduledate: `${pick("month")}/${pick("day")}/${pick("year")}`,
+            schedulehour: pick("hour"),
+            scheduleminute: minute === "60" ? "55" : minute,
+            am_pm: pick("dayPeriod").toUpperCase(),
+            sendingTZ: "Asia/Kolkata",
+        },
+    });
 }

@@ -1,4 +1,10 @@
 import { buildWeeklyReport, emailWeeklyReport } from "../services/weeklyReportService.js";
+import { getBillingAnalytics } from "../services/billingService.js";
+
+export async function billing(req, res) {
+    const data = await getBillingAnalytics(req.query);
+    res.json({ success: true, data });
+}
 
 export async function weekly(req, res) {
     const data = await buildWeeklyReport(req.query.week);

@@ -24,6 +24,18 @@ const dashboardUserSchema = new mongoose.Schema(
         otpExpiresAt: { type: Date, select: false },
         otpAttempts: { type: Number, default: 0, select: false },
         otpLastSentAt: { type: Date, select: false },
+        whatsappTemplateIds: { type: [String], default: [] },
+        whatsappTemplateNotices: {
+            type: [
+                {
+                    id: { type: String, required: true, trim: true },
+                    status: { type: String, required: true, trim: true, uppercase: true },
+                    shown: { type: Boolean, default: false },
+                    dismissed: { type: Boolean, default: false },
+                },
+            ],
+            default: [],
+        },
     },
     { timestamps: true, collection: "dashboardusers" }
 );

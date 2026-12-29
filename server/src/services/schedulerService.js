@@ -3,6 +3,7 @@ import { BROADCAST_STATUS } from "../constants.js";
 import { dispatchBroadcast } from "./dispatchService.js";
 import { enqueueDueRules } from "./ruleService.js";
 import { maybeSendWeeklyReport } from "./weeklyReportService.js";
+import { dispatchDueWhatsAppCampaigns, failInterruptedWhatsAppSends } from "./whatsappCampaignService.js";
 
 const INTERVAL_MS = 60 * 1000;
 let timer = null;
@@ -28,6 +29,7 @@ async function tick() {
         }
 
         await enqueueDueRules();
+        await dispatchDueWhatsAppCampaigns();
         await maybeSendWeeklyReport();
     } catch (error) {
         console.error("[Scheduler] Tick failed:", error.message);
@@ -78,6 +80,7 @@ async function approveQueuedRuleBroadcasts() {
 export function startScheduler() {
     if (timer) return;
     failInterrupted()
+        .then(failInterruptedWhatsAppSends)
         .then(approveQueuedRuleBroadcasts)
         .catch((error) => console.error("[Scheduler] Startup check failed:", error.message))
         .finally(() => {

@@ -50,7 +50,11 @@ const env = {
         apiBase: (process.env.ZOHO_CAMPAIGNS_API_BASE || "https://campaigns.zoho.in/api/v1.1").replace(/\/$/, ""),
         /** Only campaigns created by this Zoho user id (`zuid`) are stored and shown. */
         ownerZuid: String(process.env.ZOHO_CAMPAIGNS_OWNER_ZUID || "60046507314").trim(),
+        fromEmail: String(process.env.ZOHO_CAMPAIGNS_FROM_EMAIL || "").trim(),
+        fromName: String(process.env.ZOHO_CAMPAIGNS_FROM_NAME || "Circolife").trim(),
     },
+    publicApiUrl: String(process.env.PUBLIC_API_URL || "").replace(/\/$/, ""),
+    emailRateInr: Number(process.env.ZOHO_EMAIL_RATE_INR),
 };
 
 function buildRabbitUrl() {

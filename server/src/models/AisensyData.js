@@ -44,12 +44,32 @@ const failureSchema = new mongoose.Schema(
     { _id: false }
 );
 
+const recipientSchema = new mongoose.Schema(
+    {
+        name: { type: String, trim: true, default: "" },
+        phone: { type: String, trim: true, default: "" },
+        params: { type: [String], default: [] },
+        mediaUrl: { type: String, trim: true, default: "" },
+    },
+    { _id: false }
+);
+
+const createdBySchema = new mongoose.Schema(
+    {
+        id: { type: String, trim: true, default: "" },
+        name: { type: String, trim: true, default: "" },
+        email: { type: String, trim: true, default: "" },
+    },
+    { _id: false }
+);
+
 const aisensyDataSchema = new mongoose.Schema(
     {
         campaignId: { type: String, required: true, unique: true, trim: true },
         name: { type: String, required: true, trim: true, maxlength: 200 },
-        type: { type: String, enum: ["BROADCAST"], required: true },
+        type: { type: String, enum: ["BROADCAST", "API"], required: true },
         status: { type: String, required: true, trim: true, uppercase: true, maxlength: 32 },
+        source: { type: String, enum: ["aisensy", "dashboard"], default: "aisensy" },
         audienceSize: { type: Number, default: 0, min: 0 },
         submitted: { type: Number, default: 0, min: 0 },
         sent: { type: Number, default: 0, min: 0 },
@@ -58,8 +78,13 @@ const aisensyDataSchema = new mongoose.Schema(
         failed: { type: Number, default: 0, min: 0 },
         templateName: { type: String, trim: true, default: "" },
         template: { type: templateSchema, default: () => ({}) },
+        paramCount: { type: Number, default: 0, min: 0 },
         daily: { type: [dailySchema], default: [] },
         failures: { type: [failureSchema], default: [] },
+        createdBy: { type: createdBySchema, default: () => ({}) },
+        rejectionReason: { type: String, trim: true, default: "", maxlength: 1000 },
+        aisensyCampaignName: { type: String, trim: true, default: "", maxlength: 200 },
+        recipients: { type: [recipientSchema], default: undefined, select: false },
         aisensyCreatedAt: { type: Date },
         scheduledAt: { type: Date },
         syncedAt: { type: Date, required: true },
