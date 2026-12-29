@@ -33,11 +33,33 @@ export const ruleApi = {
     runs: (id, params) => api.get(`/rules/${id}/runs`, { params }).then(data),
 };
 
+const formConfig = {
+    timeout: 40000,
+    transformRequest: [
+        (body, headers) => {
+            if (body instanceof FormData) {
+                if (headers && typeof headers.delete === "function") headers.delete("Content-Type");
+                else if (headers) delete headers["Content-Type"];
+            }
+            return body;
+        },
+    ],
+};
+
 export const aisensyApi = {
     stats: () => api.get("/aisensy/stats").then(data),
     list: (params) => api.get("/aisensy", { params }).then(data),
     get: (campaignId) => api.get(`/aisensy/${campaignId}`).then(data),
     sync: () => api.post("/aisensy/sync", {}, { timeout: 120000 }).then(data),
+    templates: (params) => api.get("/aisensy/templates", { params }).then(data),
+    templateNotices: () => api.get("/aisensy/templates/notices").then(data),
+    dismissTemplateNotice: (templateId, status) => api.post(`/aisensy/templates/notices/${templateId}/dismiss`, { status }).then(data),
+    createTemplate: (payload) => api.post("/aisensy/templates", payload).then(data),
+    previewCsv: (form) => api.post("/aisensy/campaigns/preview-csv", form, formConfig).then(data),
+    createCampaign: (form) => api.post("/aisensy/campaigns", form, formConfig).then(data),
+    pendingCampaigns: () => api.get("/aisensy/campaigns/pending").then(data),
+    approveCampaign: (campaignId) => api.post(`/aisensy/campaigns/${campaignId}/approve`, {}, { timeout: 120000 }).then(data),
+    rejectCampaign: (campaignId, reason) => api.post(`/aisensy/campaigns/${campaignId}/reject`, { reason }).then(data),
 };
 
 export const zohoApi = {
@@ -45,6 +67,11 @@ export const zohoApi = {
     list: (params) => api.get("/zoho", { params }).then(data),
     get: (campaignId) => api.get(`/zoho/${campaignId}`).then(data),
     sync: () => api.post("/zoho/sync", {}, { timeout: 120000 }).then(data),
+    createOptions: () => api.get("/zoho/create-options").then(data),
+    createCampaign: (payload) => api.post("/zoho/campaigns", payload).then(data),
+    pendingCampaigns: () => api.get("/zoho/campaigns/pending").then(data),
+    approveCampaign: (campaignId) => api.post(`/zoho/campaigns/${campaignId}/approve`, {}, { timeout: 120000 }).then(data),
+    rejectCampaign: (campaignId, reason) => api.post(`/zoho/campaigns/${campaignId}/reject`, { reason }).then(data),
 };
 
 export const calendarApi = {
@@ -52,6 +79,7 @@ export const calendarApi = {
 };
 
 export const reportApi = {
+    billing: (params) => api.get("/reports/billing", { params }).then(data),
     weekly: (week) => api.get("/reports/weekly", { params: week ? { week } : {} }).then(data),
     sendWeekly: (week) => api.post("/reports/weekly/send", { week }).then((response) => response.data),
 };

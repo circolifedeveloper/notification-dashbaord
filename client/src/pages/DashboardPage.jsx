@@ -18,6 +18,7 @@ import { messageReach } from "../components/WhatsAppMetrics.jsx";
 import { emailReach } from "../components/EmailMetrics.jsx";
 import useIstClock from "../hooks/useIstClock.js";
 import { AUDIENCE_LABELS, STATUS_META, formatDate, formatDateTime, formatRelativeTime } from "../utils/format.js";
+import { formatInr } from "../utils/money.js";
 
 const CARDS = [
     { key: "total", label: "Total broadcasts", icon: "bell", to: "/broadcasts" },
@@ -59,7 +60,7 @@ function weekDelta(trend = []) {
 
 function StatCard({ label, value, icon, to }) {
     return (
-        <TiltCard to={to} className="flex min-w-0 items-center gap-3 p-3 sm:gap-4 sm:p-4">
+        <TiltCard to={to} className="flex min-w-0 flex-col items-start gap-2 p-3 sm:p-4">
             <div className="icon-cube shrink-0">
                 <Icon name={icon} className="h-4 w-4" />
             </div>
@@ -67,7 +68,7 @@ function StatCard({ label, value, icon, to }) {
                 <p className="text-xl font-semibold text-slate-900 sm:text-2xl">
                     <CountUp value={value} />
                 </p>
-                <p className="text-[11px] leading-tight font-medium text-slate-500 sm:text-xs">{label}</p>
+                <p className="text-xs leading-tight font-medium text-slate-500">{label}</p>
             </div>
         </TiltCard>
     );
@@ -95,20 +96,21 @@ function LatestCampaign({ campaign }) {
     return (
         <div className="flex h-full flex-col p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1 basis-48">
                     <p className="text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase">Latest campaign</p>
                     <p className="mt-1 line-clamp-2 text-lg font-semibold break-words text-slate-900">{campaign.name}</p>
-                    <p className="mt-1 truncate text-xs text-slate-500">
+                    <p className="mt-1 text-xs break-words text-slate-500">
                         {campaign.templateName || "WhatsApp template"}
                         <span className="text-slate-300"> · </span>
                         {campaign.status === "SCHEDULED" && campaign.scheduledAt
                             ? `Sends ${formatDateTime(campaign.scheduledAt)}`
                             : formatDateTime(campaign.aisensyCreatedAt)}
+                        {campaign.estimatedCostInr != null ? ` · est. ${formatInr(campaign.estimatedCostInr)}` : ""}
                     </p>
                 </div>
                 <StatusBadge status={campaign.status} />
             </div>
-            <div className="mt-4 flex items-center justify-between gap-3">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                 <p className="text-xs text-slate-500">Same scale for sent, delivered, read, and failed.</p>
                 <p className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-brand-700">
                     Open analytics
@@ -142,20 +144,21 @@ function LatestEmailCampaign({ campaign }) {
     return (
         <div className="flex h-full flex-col p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1 basis-48">
                     <p className="text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase">Latest campaign</p>
                     <p className="mt-1 line-clamp-2 text-lg font-semibold break-words text-slate-900">{campaign.name}</p>
-                    <p className="mt-1 truncate text-xs text-slate-500">
+                    <p className="mt-1 text-xs break-words text-slate-500">
                         {campaign.subject || "Email campaign"}
                         <span className="text-slate-300"> · </span>
                         {campaign.status === "SCHEDULED" && campaign.scheduledAt
                             ? `Sends ${formatDateTime(campaign.scheduledAt)}`
                             : formatDateTime(campaign.zohoCreatedAt)}
+                        {campaign.estimatedCostInr != null ? ` · est. ${formatInr(campaign.estimatedCostInr)}` : ""}
                     </p>
                 </div>
                 <StatusBadge status={campaign.status} />
             </div>
-            <div className="mt-4 flex items-center justify-between gap-3">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                 <p className="text-xs text-slate-500">Same scale for sent, delivered, opened, clicked, and failed.</p>
                 <p className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-brand-700">
                     Open analytics
@@ -185,7 +188,7 @@ function DashboardSkeleton() {
     return (
         <div className="space-y-6">
             <div className="skeleton h-16" />
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-7">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
                 {Array.from({ length: 7 }).map((_, index) => (
                     <div key={index} className="skeleton h-20" />
                 ))}
@@ -211,6 +214,7 @@ export default function DashboardPage() {
     const [emailStats, setEmailStats] = useState(null);
     const [latestEmail, setLatestEmail] = useState(null);
     const [refreshingEmail, setRefreshingEmail] = useState(false);
+    const [templateNotices, setTemplateNotices] = useState([]);
     const [loading, setLoading] = useState(true);
 
     const loadBroadcasts = useCallback(async () => {
@@ -299,10 +303,28 @@ export default function DashboardPage() {
         }
     };
 
+    const loadTemplateNotices = useCallback(async () => {
+        try {
+            const data = await aisensyApi.templateNotices();
+            if (data.items?.length) setTemplateNotices(data.items);
+        } catch {
+            // Home still works if WhatsApp template status cannot be refreshed.
+        }
+    }, []);
+
+    const dismissTemplateNotice = async (notice) => {
+        setTemplateNotices((current) => current.filter((item) => item.id !== notice.id || item.status !== notice.status));
+        try {
+            await aisensyApi.dismissTemplateNotice(notice.id, notice.status);
+        } catch (error) {
+            toast.error(errorMessage(error, "Could not dismiss this notice"));
+        }
+    };
+
     useEffect(() => {
         let cancel = false;
         (async () => {
-            await Promise.all([loadBroadcasts(), loadWhatsApp(), loadEmail()]);
+            await Promise.all([loadBroadcasts(), loadWhatsApp(), loadEmail(), loadTemplateNotices()]);
             if (!cancel) setLoading(false);
         })();
         const timer = setInterval(loadBroadcasts, 30000);
@@ -310,7 +332,7 @@ export default function DashboardPage() {
             cancel = true;
             clearInterval(timer);
         };
-    }, [loadBroadcasts, loadWhatsApp, loadEmail]);
+    }, [loadBroadcasts, loadWhatsApp, loadEmail, loadTemplateNotices]);
 
     if (loading) return <DashboardSkeleton />;
 
@@ -351,12 +373,50 @@ export default function DashboardPage() {
                     )}
                     <Link to="/broadcasts/new" className="btn-primary">
                         <Icon name="plus" className="h-4 w-4" />
-                        Create broadcast
+                        Create notification
                     </Link>
                 </div>
             </div>
 
-            <div className="stagger-in grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-7">
+            {templateNotices.length ? (
+                <div className="space-y-3">
+                    {templateNotices.map((notice) => (
+                        <div
+                            key={`${notice.id}-${notice.status}`}
+                            className={`card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between ${
+                                notice.status === "REJECTED" ? "border-rose-200 bg-rose-50" : "border-emerald-200 bg-emerald-50"
+                            }`}
+                        >
+                            <div className="min-w-0">
+                                {notice.status === "APPROVED" ? (
+                                    <p className="text-sm text-slate-800">
+                                        Your template <span className="font-semibold break-all">{notice.name}</span> is approved. You can create a WhatsApp campaign.
+                                    </p>
+                                ) : (
+                                    <p className="text-sm text-slate-800">
+                                        Your template <span className="font-semibold break-all">{notice.name}</span> was rejected
+                                        {notice.rejectedReason ? `: ${notice.rejectedReason}` : "."}
+                                    </p>
+                                )}
+                                {notice.status === "APPROVED" ? (
+                                    <Link to="/whatsapp/new" className="mt-2 inline-flex text-sm font-medium text-brand-700">
+                                        Create a WhatsApp campaign
+                                    </Link>
+                                ) : (
+                                    <Link to="/whatsapp/templates" className="mt-2 inline-flex text-sm font-medium text-brand-700">
+                                        View templates
+                                    </Link>
+                                )}
+                            </div>
+                            <button className="btn-secondary w-full sm:w-auto" type="button" onClick={() => dismissTemplateNotice(notice)}>
+                                Dismiss
+                            </button>
+                        </div>
+                    ))}
+                </div>
+            ) : null}
+
+            <div className="stagger-in grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
                 {CARDS.map((card) => (
                     <StatCard
                         key={card.key}
@@ -369,7 +429,7 @@ export default function DashboardPage() {
 
             <section className="space-y-4">
                 <div className="card overflow-hidden">
-                    <div className="flex flex-col gap-3 bg-gradient-to-r from-mint-10 via-white to-brand-50 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 dark:from-[#1a2420] dark:via-[#1c141c] dark:to-[#2c1a2a]">
+                    <div className="flex flex-col gap-3 bg-gradient-to-r from-mint-10 via-white to-brand-50 px-4 py-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5 dark:from-[#1a2420] dark:via-[#1c141c] dark:to-[#2c1a2a]">
                         <div className="flex min-w-0 items-center gap-3">
                             <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#25D366] text-white shadow-[0_10px_18px_-10px_rgba(37,211,102,0.9)]">
                                 <Icon name="send" className="h-5 w-5" />
@@ -379,10 +439,13 @@ export default function DashboardPage() {
                                 <p className="text-xs text-slate-500">
                                     {waStats?.syncedAt ? `Updated ${formatRelativeTime(waStats.syncedAt)}` : "Not refreshed yet"}
                                     <span className="text-slate-400"> · AiSensy runs only when you refresh</span>
+                                    {waStats?.messages?.estimatedCostInr != null ? (
+                                        <span className="text-slate-500"> · est. {formatInr(waStats.messages.estimatedCostInr)}</span>
+                                    ) : null}
                                 </p>
                             </div>
                         </div>
-                        <div className="flex flex-col gap-2 sm:flex-row">
+                        <div className="flex flex-col gap-2 whitespace-nowrap sm:flex-row">
                             <button className="btn-secondary" type="button" onClick={refreshWhatsApp} disabled={refreshingWhatsApp || waUnconfigured}>
                                 {refreshingWhatsApp ? <Spinner className="h-4 w-4" /> : <Icon name="refresh" className="h-4 w-4" />}
                                 {refreshingWhatsApp ? "Refreshing…" : "Refresh from AiSensy"}
@@ -412,11 +475,11 @@ export default function DashboardPage() {
                 ) : !waStats && !latestCampaign ? (
                     <p className="card px-5 py-8 text-sm text-slate-600">Could not load WhatsApp broadcasts.</p>
                 ) : latestCampaign ? (
-                    <div className="grid items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-                        <Link to={`/whatsapp/${latestCampaign.campaignId}`} className="card flex h-full min-h-0 flex-col transition hover:bg-brand-50/40">
+                    <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+                        <Link to={`/whatsapp/${latestCampaign.campaignId}`} className="card flex h-full min-h-0 min-w-0 flex-col transition hover:bg-brand-50/40">
                             <LatestCampaign campaign={latestCampaign} />
                         </Link>
-                        <Link to={`/whatsapp/${latestCampaign.campaignId}`} className="card block bg-[#f6f1ea] px-4 py-5 transition hover:bg-[#f3ebe3]">
+                        <Link to={`/whatsapp/${latestCampaign.campaignId}`} className="card block min-w-0 bg-[#f6f1ea] px-4 py-5 transition hover:bg-[#f3ebe3]">
                             <p className="mb-3 text-center text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase">
                                 {latestCampaign.status === "SCHEDULED" ? "Scheduled message" : "Message sent"}
                             </p>
@@ -434,7 +497,7 @@ export default function DashboardPage() {
 
             <section className="space-y-4">
                 <div className="card overflow-hidden">
-                    <div className="flex flex-col gap-3 bg-gradient-to-r from-sky-50 via-white to-brand-50 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 dark:from-[#1a242c] dark:via-[#1c141c] dark:to-[#2c1a2a]">
+                    <div className="flex flex-col gap-3 bg-gradient-to-r from-sky-50 via-white to-brand-50 px-4 py-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5 dark:from-[#1a242c] dark:via-[#1c141c] dark:to-[#2c1a2a]">
                         <div className="flex min-w-0 items-center gap-3">
                             <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-sky-600 text-white shadow-[0_10px_18px_-10px_rgba(2,132,199,0.9)]">
                                 <Icon name="mail" className="h-5 w-5" />
@@ -444,10 +507,13 @@ export default function DashboardPage() {
                                 <p className="text-xs text-slate-500">
                                     {emailStats?.syncedAt ? `Updated ${formatRelativeTime(emailStats.syncedAt)}` : "Not refreshed yet"}
                                     <span className="text-slate-400"> · Zoho runs only when you refresh</span>
+                                    {emailStats?.messages?.estimatedCostInr != null ? (
+                                        <span className="text-slate-500"> · est. {formatInr(emailStats.messages.estimatedCostInr)}</span>
+                                    ) : null}
                                 </p>
                             </div>
                         </div>
-                        <div className="flex flex-col gap-2 sm:flex-row">
+                        <div className="flex flex-col gap-2 whitespace-nowrap sm:flex-row">
                             <button className="btn-secondary" type="button" onClick={refreshEmail} disabled={refreshingEmail || emailUnconfigured}>
                                 {refreshingEmail ? <Spinner className="h-4 w-4" /> : <Icon name="refresh" className="h-4 w-4" />}
                                 {refreshingEmail ? "Refreshing…" : "Refresh from Zoho"}
@@ -477,11 +543,11 @@ export default function DashboardPage() {
                 ) : !emailStats && !latestEmail ? (
                     <p className="card px-5 py-8 text-sm text-slate-600">Could not load email campaigns.</p>
                 ) : latestEmail ? (
-                    <div className="grid items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-                        <Link to={`/email/${latestEmail.campaignId}`} className="card flex h-full min-h-0 flex-col transition hover:bg-brand-50/40">
+                    <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+                        <Link to={`/email/${latestEmail.campaignId}`} className="card flex h-full min-h-0 min-w-0 flex-col transition hover:bg-brand-50/40">
                             <LatestEmailCampaign campaign={latestEmail} />
                         </Link>
-                        <Link to={`/email/${latestEmail.campaignId}`} className="card block bg-[#f4f7fb] px-4 py-5 transition hover:bg-[#eaf0f7]">
+                        <Link to={`/email/${latestEmail.campaignId}`} className="card block min-w-0 bg-[#f4f7fb] px-4 py-5 transition hover:bg-[#eaf0f7]">
                             <p className="mb-3 text-center text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase">
                                 {latestEmail.status === "SCHEDULED" ? "Scheduled email" : "Email sent"}
                             </p>
@@ -501,7 +567,7 @@ export default function DashboardPage() {
 
             <div className="grid gap-3 lg:grid-cols-3">
                 <TiltCard className="p-5 lg:col-span-2">
-                    <div className="flex items-start justify-between gap-3">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
                             <p className="text-xs font-medium text-slate-500">Delivery rate</p>
                             <p className="mt-1 text-3xl font-semibold text-slate-900">
@@ -560,8 +626,8 @@ export default function DashboardPage() {
                 </TiltCard>
             </div>
 
-            <div className="grid gap-4 lg:grid-cols-3">
-                <div className="card p-5 lg:col-span-2">
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+                <div className="card min-w-0 p-5 xl:col-span-2">
                     <h2 className="mb-4 text-sm font-semibold text-slate-900">Last 30 days</h2>
                     <div className="h-64">
                         <ResponsiveContainer width="100%" height="100%">
@@ -591,7 +657,7 @@ export default function DashboardPage() {
                         <div className="h-64">
                             <ResponsiveContainer width="100%" height="100%">
                                 <PieChart>
-                                    <Pie data={pieData} dataKey="value" nameKey="name" innerRadius={55} outerRadius={85} paddingAngle={2}>
+                                    <Pie data={pieData} dataKey="value" nameKey="name" innerRadius="55%" outerRadius="85%" paddingAngle={2}>
                                         {pieData.map((entry) => (
                                             <Cell key={entry.name} fill={entry.color} />
                                         ))}
@@ -632,7 +698,7 @@ export default function DashboardPage() {
                         description="Create your first broadcast to notify customers."
                         action={
                             <Link to="/broadcasts/new" className="btn-primary">
-                                Create broadcast
+                                Create notification
                             </Link>
                         }
                     />

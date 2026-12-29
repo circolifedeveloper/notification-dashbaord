@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { zohoApi } from "../api/endpoints.js";
 import { errorMessage } from "../api/client.js";
 import CountUp from "../components/CountUp.jsx";
 import Icon from "../components/Icon.jsx";
+import { useCampaignReview } from "../components/CampaignReview.jsx";
 import Spinner from "../components/Spinner.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
 import { emailReach } from "../components/EmailMetrics.jsx";
 import { formatDate, formatDateTime, formatRelativeTime } from "../utils/format.js";
+import { formatInr } from "../utils/money.js";
 
 const METRICS = [
     { key: "sent", label: "Sent", dot: "bg-sky-500", tone: "text-slate-900" },
@@ -21,6 +23,7 @@ const METRICS = [
 
 export default function ZohoDetailPage() {
     const { campaignId } = useParams();
+    const navigate = useNavigate();
     const [campaign, setCampaign] = useState(null);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -40,6 +43,12 @@ export default function ZohoDetailPage() {
     useEffect(() => {
         load();
     }, [load]);
+
+    const review = useCampaignReview("email", (updated) => {
+        // Approval can replace the local id with the provider's id.
+        if (updated?.campaignId && updated.campaignId !== campaignId) navigate(`/email/${updated.campaignId}`, { replace: true });
+        else load();
+    });
 
     const refresh = async () => {
         setRefreshing(true);
@@ -90,8 +99,8 @@ export default function ZohoDetailPage() {
 
     return (
         <div className="min-w-0 space-y-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div className="min-w-0">
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+                <div className="min-w-0 sm:flex-1 sm:basis-80">
                     <Link to="/email" className="mb-2 inline-flex items-center gap-1 text-sm font-medium text-brand-700">
                         <Icon name="arrowLeft" className="h-4 w-4" />
                         All email campaigns
@@ -100,17 +109,38 @@ export default function ZohoDetailPage() {
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                         <StatusBadge status={campaign.status} />
                         <span className="text-xs text-slate-500">{formatDateTime(campaign.zohoCreatedAt)}</span>
-                        {campaign.status === "SCHEDULED" && campaign.scheduledAt ? (
+                        {campaign.scheduledAt && (campaign.status === "SCHEDULED" || campaign.status === "PENDING") ? (
                             <span className="text-xs text-amber-700">Sends {formatDateTime(campaign.scheduledAt)}</span>
                         ) : null}
                         {campaign.syncedAt ? <span className="text-xs text-slate-400">Updated {formatRelativeTime(campaign.syncedAt)}</span> : null}
                         {campaign.audienceSize ? <span className="text-xs text-slate-500">Audience {Number(campaign.audienceSize).toLocaleString("en-IN")}</span> : null}
+                        {campaign.estimatedCostInr != null ? (
+                            <span className="text-xs text-slate-500">
+                                Est. {formatInr(campaign.estimatedCostInr)}
+                                {campaign.rateInr != null ? ` · ${formatInr(campaign.rateInr)} each` : ""}
+                            </span>
+                        ) : null}
                     </div>
+                    {campaign.status === "PENDING" ? (
+                        <p className="mt-2 text-sm text-amber-700">Waiting for Super Admin approval. This campaign is not created in Zoho yet.</p>
+                    ) : null}
+                    {campaign.status === "REJECTED" && campaign.rejectionReason ? (
+                        <p className="mt-2 text-sm text-rose-600">Rejected: {campaign.rejectionReason}</p>
+                    ) : null}
+                    {campaign.status === "FAILED" && campaign.failures?.[0]?.reason ? (
+                        <p className="mt-2 text-sm text-rose-600">Failed: {campaign.failures[0].reason}</p>
+                    ) : null}
+                    {campaign.createdBy?.name ? <p className="mt-1 text-xs text-slate-500">Created by {campaign.createdBy.name}</p> : null}
+                    {campaign.listName ? <p className="mt-1 text-xs text-slate-500">List {campaign.listName}</p> : null}
+                    {campaign.priceNote ? <p className="mt-1 text-xs text-slate-400">{campaign.priceNote}</p> : null}
                 </div>
-                <button className="btn-secondary" type="button" onClick={refresh} disabled={refreshing}>
-                    {refreshing ? <Spinner className="h-4 w-4" /> : <Icon name="refresh" className="h-4 w-4" />}
-                    {refreshing ? "Refreshing…" : "Refresh from Zoho"}
-                </button>
+                <div className="flex flex-wrap gap-2">
+                    {review.actions(campaign)}
+                    <button className="btn-secondary" type="button" onClick={refresh} disabled={refreshing}>
+                        {refreshing ? <Spinner className="h-4 w-4" /> : <Icon name="refresh" className="h-4 w-4" />}
+                        {refreshing ? "Refreshing…" : "Refresh from Zoho"}
+                    </button>
+                </div>
             </div>
 
             <section className="card overflow-hidden">
@@ -148,7 +178,7 @@ export default function ZohoDetailPage() {
                 </dl>
             </section>
 
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
                 <div className="card p-5">
                     <h2 className="text-sm font-semibold text-slate-900">Each day</h2>
                     <p className="mb-4 text-xs text-slate-500">Sent, delivered, opened, clicked, and failed over time.</p>
@@ -184,7 +214,7 @@ export default function ZohoDetailPage() {
                 </div>
                 <div className="card bg-[#f4f7fb] p-5">
                     <h2 className="mb-4 text-center text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase">
-                        {campaign.status === "SCHEDULED" ? "Scheduled email" : "Email sent"}
+                        {campaign.status === "SCHEDULED" ? "Scheduled email" : ["PENDING", "REJECTED"].includes(campaign.status) ? "Email preview" : "Email sent"}
                     </h2>
                     <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-100">
                         <p className="text-[11px] font-medium tracking-wide text-slate-400 uppercase">Subject</p>
@@ -255,6 +285,7 @@ export default function ZohoDetailPage() {
                     <p className="py-8 text-center text-sm text-slate-400">No failure reasons stored for this campaign.</p>
                 )}
             </section>
-        </div>
+            {review.dialog}
+    </div>
     );
 }

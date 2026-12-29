@@ -5,20 +5,25 @@ import { zohoApi } from "../api/endpoints.js";
 import { errorMessage } from "../api/client.js";
 import EmptyState from "../components/EmptyState.jsx";
 import Icon from "../components/Icon.jsx";
+import { useCampaignReview } from "../components/CampaignReview.jsx";
 import Pagination from "../components/Pagination.jsx";
 import Spinner from "../components/Spinner.jsx";
-import StatusBadge from "../components/StatusBadge.jsx";
+import CampaignList from "../components/CampaignList.jsx";
 import { DeliveryBar, emailReach } from "../components/EmailMetrics.jsx";
-import { STATUS_META, formatDateTime, formatRelativeTime } from "../utils/format.js";
+import { STATUS_META, formatRelativeTime } from "../utils/format.js";
+import { formatInr } from "../utils/money.js";
 
 const FILTERS = [
     { key: "", label: "All" },
+    { key: "PENDING", label: "Pending" },
+    { key: "REJECTED", label: "Rejected" },
     { key: "SCHEDULED", label: "Scheduled" },
     { key: "INPROGRESS", label: "Active" },
     { key: "SENT", label: "Sent" },
     { key: "PAUSED", label: "Paused" },
     { key: "STOPPED", label: "Stopped" },
     { key: "CANCELED", label: "Canceled" },
+    { key: "FAILED", label: "Failed" },
 ];
 
 export default function ZohoListPage() {
@@ -51,6 +56,8 @@ export default function ZohoListPage() {
         load();
     }, [load]);
 
+    const review = useCampaignReview("email", load);
+
     const refresh = async () => {
         setRefreshing(true);
         try {
@@ -77,7 +84,7 @@ export default function ZohoListPage() {
 
     return (
         <div className="min-w-0 space-y-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                 <div>
                     <Link to="/" className="mb-2 inline-flex items-center gap-1 text-sm font-medium text-brand-700">
                         <Icon name="arrowLeft" className="h-4 w-4" />
@@ -88,17 +95,28 @@ export default function ZohoListPage() {
                         {data.total} campaign{data.total === 1 ? "" : "s"}
                         {status ? ` · ${STATUS_META[status]?.label || status}` : ""}
                         {stats?.syncedAt ? ` · updated ${formatRelativeTime(stats.syncedAt)}` : ""}
+                        {stats?.messages?.estimatedCostInr != null ? ` · est. ${formatInr(stats.messages.estimatedCostInr)}` : ""}
+                        {" · "}
+                        <Link to="/billing?channel=email" className="font-medium text-brand-700 hover:underline">
+                            Billing
+                        </Link>
                     </p>
                 </div>
-                <button className="btn-secondary" type="button" onClick={refresh} disabled={refreshing || unconfigured}>
-                    {refreshing ? <Spinner className="h-4 w-4" /> : <Icon name="refresh" className="h-4 w-4" />}
-                    {refreshing ? "Refreshing…" : "Refresh from Zoho"}
-                </button>
+                <div className="flex flex-wrap gap-2">
+                    <Link to="/email/new" className="btn-primary">
+                        <Icon name="plus" className="h-4 w-4" />
+                        Create email
+                    </Link>
+                    <button className="btn-secondary" type="button" onClick={refresh} disabled={refreshing || unconfigured}>
+                        {refreshing ? <Spinner className="h-4 w-4" /> : <Icon name="refresh" className="h-4 w-4" />}
+                        {refreshing ? "Refreshing…" : "Refresh from Zoho"}
+                    </button>
+                </div>
             </div>
 
             {unconfigured ? <p className="card px-5 py-8 text-sm text-slate-600">Email is not configured on the server yet.</p> : null}
 
-            <div className="flex gap-2 overflow-x-auto pb-1">
+            <div className="flex flex-wrap gap-2">
                 {FILTERS.map((filter) => {
                     const active = status === filter.key;
                     const count = counts[filter.key] || 0;
@@ -126,62 +144,22 @@ export default function ZohoListPage() {
                         ))}
                     </div>
                 ) : data.items.length ? (
-                    <div className="overflow-x-auto">
-                        <table className="min-w-full text-sm">
-                            <thead className="bg-slate-50/80 text-left text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
-                                <tr>
-                                    <th className="px-4 py-3">Campaign</th>
-                                    <th className="px-4 py-3">Delivered vs failed</th>
-                                    <th className="px-4 py-3">Sent</th>
-                                    <th className="hidden px-4 py-3 md:table-cell">Delivered</th>
-                                    <th className="hidden px-4 py-3 lg:table-cell">Opened</th>
-                                    <th className="px-4 py-3">Failed</th>
-                                    <th className="hidden px-4 py-3 sm:table-cell">Created</th>
-                                    <th className="px-4 py-3" />
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100">
-                                {data.items.map((item) => {
-                                    const reach = emailReach(item);
-                                    return (
-                                        <tr key={item.campaignId} className="table-row-anim">
-                                            <td className="max-w-xs px-4 py-3">
-                                                <Link to={`/email/${item.campaignId}`} className="font-medium break-words text-slate-900 hover:text-brand-700">
-                                                    {item.name}
-                                                </Link>
-                                                <div className="mt-1 flex flex-wrap items-center gap-2">
-                                                    <StatusBadge status={item.status} />
-                                                    {item.status === "SCHEDULED" && item.scheduledAt ? (
-                                                        <span className="text-xs text-amber-700">Sends {formatDateTime(item.scheduledAt)}</span>
-                                                    ) : null}
-                                                    {item.subject ? <span className="truncate text-xs text-slate-500">{item.subject}</span> : null}
-                                                </div>
-                                            </td>
-                                            <td className="w-40 px-4 py-3">
-                                                <DeliveryBar className="w-28" delivered={reach.delivered} failed={reach.failed} />
-                                                <p className="mt-1 text-[11px] text-slate-500">
-                                                    {reach.delivered.toLocaleString("en-IN")} delivered · {reach.failed.toLocaleString("en-IN")} failed
-                                                </p>
-                                            </td>
-                                            <td className="px-4 py-3 text-slate-700">{reach.sent.toLocaleString("en-IN")}</td>
-                                            <td className="hidden px-4 py-3 text-slate-700 md:table-cell">{reach.delivered.toLocaleString("en-IN")}</td>
-                                            <td className="hidden px-4 py-3 text-slate-700 lg:table-cell">{reach.opened.toLocaleString("en-IN")}</td>
-                                            <td className={`px-4 py-3 font-medium ${reach.failed ? "text-rose-600" : "text-slate-400"}`}>
-                                                {reach.failed.toLocaleString("en-IN")}
-                                            </td>
-                                            <td className="hidden px-4 py-3 whitespace-nowrap text-slate-500 sm:table-cell">{formatDateTime(item.zohoCreatedAt)}</td>
-                                            <td className="px-4 py-3 text-right">
-                                                <Link to={`/email/${item.campaignId}`} className="inline-flex items-center gap-1 text-xs font-medium text-brand-700">
-                                                    Analytics
-                                                    <Icon name="chevronRight" className="h-3.5 w-3.5" />
-                                                </Link>
-                                            </td>
-                                        </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
-                    </div>
+                    <CampaignList
+                        engagedLabel="Opened"
+                        Bar={DeliveryBar}
+                        rows={data.items.map((item) => {
+                            const reach = emailReach(item);
+                            return {
+                                item,
+                                reach,
+                                to: `/email/${item.campaignId}`,
+                                engaged: reach.opened,
+                                detail: item.subject,
+                                createdAt: item.zohoCreatedAt,
+                                actions: review.actions(item, { compact: true }),
+                            };
+                        })}
+                    />
                 ) : (
                     <EmptyState
                         title="No campaigns in this view"
@@ -212,6 +190,7 @@ export default function ZohoListPage() {
                     }}
                 />
             </div>
-        </div>
+            {review.dialog}
+    </div>
     );
 }

@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { aisensyApi } from "../api/endpoints.js";
 import { errorMessage } from "../api/client.js";
 import CountUp from "../components/CountUp.jsx";
 import Icon from "../components/Icon.jsx";
+import { useCampaignReview } from "../components/CampaignReview.jsx";
 import Spinner from "../components/Spinner.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
 import WhatsAppTemplate from "../components/WhatsAppTemplate.jsx";
 import { messageReach } from "../components/WhatsAppMetrics.jsx";
 import { formatDate, formatDateTime, formatRelativeTime } from "../utils/format.js";
+import { formatInr } from "../utils/money.js";
 
 const METRICS = [
     { key: "sent", label: "Sent", dot: "bg-sky-500", tone: "text-slate-900" },
@@ -21,6 +23,7 @@ const METRICS = [
 
 export default function AisensyDetailPage() {
     const { campaignId } = useParams();
+    const navigate = useNavigate();
     const [campaign, setCampaign] = useState(null);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -40,6 +43,12 @@ export default function AisensyDetailPage() {
     useEffect(() => {
         load();
     }, [load]);
+
+    const review = useCampaignReview("whatsapp", (updated) => {
+        // Approval can replace the local id with the provider's id.
+        if (updated?.campaignId && updated.campaignId !== campaignId) navigate(`/whatsapp/${updated.campaignId}`, { replace: true });
+        else load();
+    });
 
     const refresh = async () => {
         setRefreshing(true);
@@ -89,8 +98,8 @@ export default function AisensyDetailPage() {
 
     return (
         <div className="min-w-0 space-y-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div className="min-w-0">
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+                <div className="min-w-0 sm:flex-1 sm:basis-80">
                     <Link to="/whatsapp" className="mb-2 inline-flex items-center gap-1 text-sm font-medium text-brand-700">
                         <Icon name="arrowLeft" className="h-4 w-4" />
                         All WhatsApp campaigns
@@ -99,17 +108,40 @@ export default function AisensyDetailPage() {
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                         <StatusBadge status={campaign.status} />
                         <span className="text-xs text-slate-500">{formatDateTime(campaign.aisensyCreatedAt)}</span>
-                        {campaign.status === "SCHEDULED" && campaign.scheduledAt ? (
+                        {campaign.scheduledAt && (campaign.status === "SCHEDULED" || campaign.status === "PENDING") ? (
                             <span className="text-xs text-amber-700">Sends {formatDateTime(campaign.scheduledAt)}</span>
                         ) : null}
                         {campaign.syncedAt ? <span className="text-xs text-slate-400">Updated {formatRelativeTime(campaign.syncedAt)}</span> : null}
                         {campaign.audienceSize ? <span className="text-xs text-slate-500">Audience {Number(campaign.audienceSize).toLocaleString("en-IN")}</span> : null}
+                        {campaign.estimatedCostInr != null ? (
+                            <span className="text-xs text-slate-500">
+                                Est. {formatInr(campaign.estimatedCostInr)}
+                                {campaign.rateInr != null ? ` · ${formatInr(campaign.rateInr)} each` : ""}
+                            </span>
+                        ) : null}
                     </div>
+                    {campaign.status === "PENDING" ? (
+                        <p className="mt-2 text-sm text-amber-700">Waiting for Super Admin approval. Messages are not sent yet.</p>
+                    ) : null}
+                    {campaign.status === "SCHEDULED" ? (
+                        <p className="mt-2 text-sm text-amber-700">Approved. Messages will send at the scheduled time.</p>
+                    ) : null}
+                    {campaign.status === "REJECTED" && campaign.rejectionReason ? (
+                        <p className="mt-2 text-sm text-rose-600">Rejected: {campaign.rejectionReason}</p>
+                    ) : null}
+                    {campaign.status === "FAILED" && campaign.failures?.[0]?.reason ? (
+                        <p className="mt-2 text-sm text-rose-600">Failed: {campaign.failures[0].reason}</p>
+                    ) : null}
+                    {campaign.createdBy?.name ? <p className="mt-1 text-xs text-slate-500">Created by {campaign.createdBy.name}</p> : null}
+                    {campaign.priceNote ? <p className="mt-1 text-xs text-slate-400">{campaign.priceNote}</p> : null}
                 </div>
-                <button className="btn-secondary" type="button" onClick={refresh} disabled={refreshing}>
-                    {refreshing ? <Spinner className="h-4 w-4" /> : <Icon name="refresh" className="h-4 w-4" />}
-                    {refreshing ? "Refreshing…" : "Refresh from AiSensy"}
-                </button>
+                <div className="flex flex-wrap gap-2">
+                    {review.actions(campaign)}
+                    <button className="btn-secondary" type="button" onClick={refresh} disabled={refreshing}>
+                        {refreshing ? <Spinner className="h-4 w-4" /> : <Icon name="refresh" className="h-4 w-4" />}
+                        {refreshing ? "Refreshing…" : "Refresh from AiSensy"}
+                    </button>
+                </div>
             </div>
 
             <section className="card overflow-hidden">
@@ -147,7 +179,7 @@ export default function AisensyDetailPage() {
                 </dl>
             </section>
 
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
                 <div className="card p-5">
                     <h2 className="text-sm font-semibold text-slate-900">Each day</h2>
                     <p className="mb-4 text-xs text-slate-500">Sent, delivered, read, and failed over time.</p>
@@ -182,7 +214,7 @@ export default function AisensyDetailPage() {
                 </div>
                 <div className="card bg-[#f6f1ea] p-5">
                     <h2 className="mb-4 text-center text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase">
-                        {campaign.status === "SCHEDULED" ? "Scheduled message" : "Message sent"}
+                        {campaign.status === "SCHEDULED" ? "Scheduled message" : ["PENDING", "REJECTED"].includes(campaign.status) ? "Message preview" : "Message sent"}
                     </h2>
                     <WhatsAppTemplate template={campaign.template} />
                 </div>
@@ -223,6 +255,7 @@ export default function AisensyDetailPage() {
                     <p className="py-8 text-center text-sm text-slate-400">No failure reasons stored for this campaign.</p>
                 )}
             </section>
-        </div>
+            {review.dialog}
+    </div>
     );
 }

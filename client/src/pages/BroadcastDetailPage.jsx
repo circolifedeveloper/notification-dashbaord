@@ -80,7 +80,7 @@ export default function BroadcastDetailPage() {
             <div className="card p-10 text-center">
                 <p className="font-medium text-slate-900">Broadcast not found</p>
                 <Link to="/broadcasts" className="mt-3 inline-block text-sm text-brand-600">
-                    Back to all broadcasts
+                    Back to notifications
                 </Link>
             </div>
         );
@@ -100,7 +100,7 @@ export default function BroadcastDetailPage() {
                 <div className="min-w-0">
                     <Link to="/broadcasts" className="mb-1 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800">
                         <Icon name="arrowLeft" className="h-4 w-4" />
-                        All broadcasts
+                        Notifications
                     </Link>
                     <div className="flex flex-wrap items-center gap-3">
                         <h1 className="page-title break-words">{broadcast.title}</h1>

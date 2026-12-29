@@ -187,7 +187,7 @@ export default function CreateBroadcastPage() {
                         <Icon name="arrowLeft" className="h-4 w-4" />
                         Back
                     </Link>
-                    <h1 className="page-title">{isEdit ? "Edit broadcast" : "Create broadcast"}</h1>
+                    <h1 className="page-title">{isEdit ? "Edit notification" : "Create notification"}</h1>
                     <p className="text-sm text-slate-500">
                         It will be sent for Super Admin approval{isEdit ? " again after saving" : ""} before delivery.
                     </p>

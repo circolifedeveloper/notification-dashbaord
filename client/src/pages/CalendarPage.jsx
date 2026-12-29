@@ -197,14 +197,14 @@ export default function CalendarPage() {
                 </button>
             </div>
 
-            <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
+            <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
                 <section className="card overflow-hidden">
                     <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex items-center gap-2">
                             <button type="button" className="btn-secondary px-2.5 py-2" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Previous month">
                                 <Icon name="arrowLeft" className="h-4 w-4" />
                             </button>
-                            <h2 className="min-w-40 text-center text-base font-semibold text-slate-900">{monthLabel}</h2>
+                            <h2 className="min-w-0 flex-1 text-center sm:min-w-40 text-base font-semibold text-slate-900">{monthLabel}</h2>
                             <button type="button" className="btn-secondary px-2.5 py-2" onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Next month">
                                 <Icon name="chevronRight" className="h-4 w-4" />
                             </button>
@@ -259,7 +259,7 @@ export default function CalendarPage() {
                                         type="button"
                                         disabled={!day}
                                         onClick={() => day && setSelected(day)}
-                                        className={`min-h-16 border-t border-slate-100 p-1.5 text-left sm:min-h-28 sm:p-2 ${index % 7 ? "border-l" : ""} ${
+                                        className={`flex min-h-16 min-w-0 flex-col items-center justify-start border-t border-slate-100 px-0.5 py-1.5 text-left sm:items-start sm:min-h-28 sm:p-2 ${index % 7 ? "border-l" : ""} ${
                                             active ? "bg-brand-50 ring-2 ring-brand-400 ring-inset" : weekend ? "bg-slate-50/80" : "bg-white"
                                         } ${day ? "cursor-pointer hover:bg-brand-50/60" : ""}`}
                                     >
@@ -272,12 +272,12 @@ export default function CalendarPage() {
                                                 >
                                                     {Number(day.slice(-2))}
                                                 </span>
-                                                <span className="mt-1 flex gap-1 sm:hidden">
+                                                <span className="mt-1 flex flex-wrap justify-center gap-0.5 sm:hidden">
                                                     {items.slice(0, 4).map((event) => (
                                                         <span key={`${event.source}-${event.id}`} className={`h-1.5 w-1.5 rounded-full ${eventKind(event).dot}`} />
                                                     ))}
                                                 </span>
-                                                <span className="mt-1 hidden space-y-1 sm:block">
+                                                <span className="mt-1 hidden w-full space-y-1 sm:block">
                                                     {items.slice(0, 2).map((event) => {
                                                         const kind = eventKind(event);
                                                         return (
@@ -358,7 +358,7 @@ export default function CalendarPage() {
                         <div className="skeleton h-40" />
                     </div>
                 ) : (
-                    <div className="grid gap-px bg-slate-100 lg:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-px bg-slate-100 xl:grid-cols-3">
                         <ReportPanel
                             title="App broadcasts"
                             tone="text-brand-800"
@@ -419,9 +419,9 @@ export default function CalendarPage() {
 
 function ReportPanel({ title, tone, stats, note, items }) {
     return (
-        <div className="bg-white p-5">
+        <div className="min-w-0 bg-white p-5">
             <h3 className={`text-sm font-semibold ${tone}`}>{title}</h3>
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-2">
                 {stats.map(([label, value]) => (
                     <div key={label}>
                         <p className="text-[11px] text-slate-500">{label}</p>
@@ -434,7 +434,7 @@ function ReportPanel({ title, tone, stats, note, items }) {
                 <ul className="mt-3 space-y-1.5">
                     {items.map((item) => (
                         <li key={`${item.hint}-${item.id}`}>
-                            <Link to={item.href} className="flex items-center justify-between gap-3 rounded-xl px-2 py-1.5 text-sm hover:bg-slate-50">
+                            <Link to={item.href} className="flex flex-col gap-0.5 rounded-xl px-2 py-1.5 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-3 xl:flex-col xl:items-stretch xl:gap-0.5 hover:bg-slate-50">
                                 <span className="truncate font-medium text-slate-800">{item.title}</span>
                                 <span className="shrink-0 text-[11px] text-slate-400">{item.hint || formatDateTime(item.at)}</span>
                             </Link>

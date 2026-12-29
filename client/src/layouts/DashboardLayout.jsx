@@ -8,20 +8,22 @@ import RoleBadge from "../components/RoleBadge.jsx";
 import useIstClock from "../hooks/useIstClock.js";
 import { ThemeToggle } from "../context/ThemeContext.jsx";
 
+const CHANNELS = [
+    { to: "/broadcasts", icon: "bell", label: "Notification" },
+    { to: "/whatsapp", icon: "send", label: "AiSensy" },
+    { to: "/email", icon: "mail", label: "Email" },
+];
+
+const navClass = (active) =>
+    `flex items-center gap-3 rounded-xl px-3 text-sm font-medium transition ${
+        active
+            ? "nav-active bg-white/15 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)]"
+            : "text-white/70 hover:bg-white/10 hover:text-white"
+    }`;
+
 function NavItem({ to, icon, children, end, onClick }) {
     return (
-        <NavLink
-            to={to}
-            end={end}
-            onClick={onClick}
-            className={({ isActive }) =>
-                `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
-                    isActive
-                        ? "nav-active bg-white/15 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)]"
-                        : "text-white/70 hover:bg-white/10 hover:text-white"
-                }`
-            }
-        >
+        <NavLink to={to} end={end} onClick={onClick} className={({ isActive }) => `${navClass(isActive)} py-2.5`}>
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-white/10">
                 <Icon name={icon} className="h-4 w-4 shrink-0" />
             </span>
@@ -37,6 +39,11 @@ export default function DashboardLayout() {
     const clock = useIstClock();
     const [open, setOpen] = useState(false);
     const close = () => setOpen(false);
+    const inBroadcast = CHANNELS.some(({ to }) => location.pathname === to || location.pathname.startsWith(`${to}/`));
+    // A collapse only holds until the user opens another broadcast page.
+    const [collapsedAt, setCollapsedAt] = useState(null);
+    const broadcastOpen = collapsedAt === null || (inBroadcast && collapsedAt !== location.pathname);
+    const toggleBroadcast = () => setCollapsedAt(broadcastOpen ? location.pathname : null);
 
     const handleLogout = async () => {
         await logout();
@@ -55,24 +62,39 @@ export default function DashboardLayout() {
                     <p className="text-xs text-white/60">A Circolife product</p>
                 </div>
             </div>
-            <nav className="flex-1 space-y-1 px-3">
+            <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-3">
                 <NavItem to="/" icon="dashboard" end onClick={close}>
                     Dashboard
                 </NavItem>
                 <NavItem to="/calendar" icon="calendar" onClick={close}>
                     Calendar
                 </NavItem>
-                <NavItem to="/broadcasts" icon="list" end onClick={close}>
-                    All broadcasts
-                </NavItem>
-                <NavItem to="/broadcasts/new" icon="plus" onClick={close}>
-                    Create broadcast
-                </NavItem>
-                <NavItem to="/whatsapp" icon="send" end onClick={close}>
-                    WhatsApp
-                </NavItem>
-                <NavItem to="/email" icon="mail" end onClick={close}>
-                    Email
+                <div>
+                    <button
+                        type="button"
+                        aria-expanded={broadcastOpen}
+                        onClick={toggleBroadcast}
+                        className={`${navClass(inBroadcast && !broadcastOpen)} w-full cursor-pointer py-2.5 ${inBroadcast ? "text-white!" : ""}`}
+                    >
+                        <span className="grid h-8 w-8 place-items-center rounded-lg bg-white/10">
+                            <Icon name="list" className="h-4 w-4 shrink-0" />
+                        </span>
+                        <span className="flex-1 text-left">Broadcast</span>
+                        <Icon name="chevronRight" className={`h-4 w-4 shrink-0 transition-transform ${broadcastOpen ? "rotate-90" : ""}`} />
+                    </button>
+                    {broadcastOpen && (
+                        <div className="mt-1 ml-7 space-y-1 border-l border-white/15 pl-3">
+                            {CHANNELS.map(({ to, icon, label }) => (
+                                <NavLink key={to} to={to} onClick={close} className={({ isActive }) => `${navClass(isActive)} py-2.5`}>
+                                    <Icon name={icon} className="h-4 w-4 shrink-0" />
+                                    {label}
+                                </NavLink>
+                            ))}
+                        </div>
+                    )}
+                </div>
+                <NavItem to="/billing" icon="rupee" onClick={close}>
+                    Billing
                 </NavItem>
                 <NavItem to="/rules" icon="bolt" end onClick={close}>
                     Automation rules

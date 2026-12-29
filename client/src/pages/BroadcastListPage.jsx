@@ -64,12 +64,12 @@ export default function BroadcastListPage() {
         <div className="min-w-0 space-y-6">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
-                    <h1 className="page-title">All broadcasts</h1>
-                    <p className="page-sub">Every broadcast created by Admins and Super Admins, with its status.</p>
+                    <h1 className="page-title">Notifications</h1>
+                    <p className="page-sub">Every app notification created by Admins and Super Admins, with its status.</p>
                 </div>
                 <Link to="/broadcasts/new" className="btn-primary w-full sm:w-auto">
                     <Icon name="plus" className="h-4 w-4" />
-                    Create broadcast
+                    Create notification
                 </Link>
             </div>
 
